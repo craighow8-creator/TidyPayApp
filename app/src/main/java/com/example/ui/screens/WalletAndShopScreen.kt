@@ -471,7 +471,7 @@ internal fun SavingsVaultCard(
                     onClick = onLockOnePound,
                     enabled = canEdit && child.balancePence >= 100L,
                     shape = RoundedCornerShape(TidyTokens.ButtonRadius),
-                    colors = ButtonDefaults.buttonColors(containerColor = TidyEmerald),
+                    colors = ButtonDefaults.buttonColors(containerColor = TidyEmerald, contentColor = Color.White),
                     contentPadding = PaddingValues(horizontal = 14.dp, vertical = 12.dp),
                     modifier = Modifier
                         .weight(1f)
@@ -598,8 +598,8 @@ internal fun EditSavingsGoalDialog(
 internal fun RewardCategoryPill(label: String, selected: Boolean, onClick: () -> Unit) {
     Surface(
         shape = CircleShape,
-        color = if (selected) TidyHeaderDark else TidyCardWhite,
-        border = BorderStroke(1.dp, if (selected) TidyHeaderDark else TidyOutlineSubtle),
+        color = if (selected) MaterialTheme.colorScheme.primary else TidySurfaceSubtle,
+        border = BorderStroke(1.dp, if (selected) MaterialTheme.colorScheme.primary else TidyTintBorder),
         modifier = Modifier
             .minimumInteractiveComponentSize()
             .clip(CircleShape)
@@ -608,7 +608,7 @@ internal fun RewardCategoryPill(label: String, selected: Boolean, onClick: () ->
         Text(
             text = label,
             style = MaterialTheme.typography.labelLarge,
-            color = if (selected) Color.White else TidyTextSecondary,
+            color = if (selected) MaterialTheme.colorScheme.onPrimary else TidyTextSecondary,
             modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp)
         )
     }
@@ -707,6 +707,7 @@ internal fun RewardCatalogCard(
                     shape = CircleShape,
                     colors = ButtonDefaults.buttonColors(
                         containerColor = TidyEmerald,
+                        contentColor = Color.White,
                         disabledContainerColor = TidyTrackNeutral,
                         disabledContentColor = TidyTextMuted
                     ),
@@ -784,7 +785,7 @@ internal fun TransactionHistoryRow(tx: WalletTransaction, currencySymbol: String
         isScreenTimeTx || isAdvanceRepayment -> StatusSkyText
         isVaultTransfer -> TidyPrimaryText
         isAdvanceIssued -> StatusAmberText
-        isCredit -> TidyEmerald
+        isCredit -> TidyEmeraldOnContainer
         else -> StatusCoralText
     }
 

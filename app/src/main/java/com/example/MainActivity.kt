@@ -195,7 +195,7 @@ class MainActivity : FragmentActivity() {
                         )
                     },
                     navigationBarStyle = if (darkTheme) {
-                        SystemBarStyle.dark(android.graphics.Color.rgb(0x17, 0x16, 0x2E))
+                        SystemBarStyle.dark(android.graphics.Color.rgb(0x17, 0x18, 0x21))
                     } else {
                         SystemBarStyle.light(
                             android.graphics.Color.WHITE,
@@ -723,7 +723,7 @@ private fun TidyPayApp(
                                                         id = if (selected) tab.activeIconRes else tab.inactiveIconRes
                                                     ),
                                                     contentDescription = tab.label,
-                                                    tint = Color.Unspecified,
+                                                    tint = if (selected) TidyPrimaryText else TidyTextMuted,
                                                     modifier = Modifier.size(24.dp)
                                                 )
                                             },
@@ -773,7 +773,7 @@ private fun TidyPayApp(
                                                 id = if (selected) tab.activeIconRes else tab.inactiveIconRes
                                             ),
                                             contentDescription = tab.label,
-                                            tint = Color.Unspecified,
+                                            tint = if (selected) TidyPrimaryText else TidyTextMuted,
                                             modifier = Modifier.size(24.dp)
                                         )
                                     },

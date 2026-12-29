@@ -442,7 +442,7 @@ fun ApprovePerkProposalSheet(
                 },
                 enabled = canApprove,
                 shape = RoundedCornerShape(12.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = TidyEmerald),
+                colors = ButtonDefaults.buttonColors(containerColor = TidyEmerald, contentColor = Color.White),
                 modifier = Modifier
                     .heightIn(min = 48.dp)
                     .testTag("confirm_approve_perk_button")

@@ -2251,7 +2251,7 @@ private fun V3FocusTaskRow(
                         else -> {
                             Surface(
                                 shape = RoundedCornerShape(12.dp),
-                                color = TidyPrimaryText,
+                                color = MaterialTheme.colorScheme.primary,
                                 shadowElevation = 1.dp,
                                 modifier = Modifier.testTag("home_standard_start_${standard.id}")
                             ) {
@@ -2259,7 +2259,7 @@ private fun V3FocusTaskRow(
                                     text = "Start",
                                     style = MaterialTheme.typography.labelMedium,
                                     fontWeight = FontWeight.Bold,
-                                    color = Color.White,
+                                    color = MaterialTheme.colorScheme.onPrimary,
                                     modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp)
                                 )
                             }
@@ -2546,7 +2546,7 @@ private fun BehaviorNoticeBanner(
                 if (notice.amountPence != 0L) {
                     Text(
                         text = formatSignedCurrencyPence(notice.amountPence, currencySymbol),
-                        style = MaterialTheme.typography.labelSmall,
+                        style = MaterialTheme.typography.labelSmall.tabular(),
                         fontWeight = FontWeight.Bold,
                         color = if (isPositive) TidyEmeraldOnContainer else StatusCoralText
                     )

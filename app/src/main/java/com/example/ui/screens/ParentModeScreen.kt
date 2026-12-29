@@ -1662,7 +1662,7 @@ fun ParentModeScreen(
                                                             haptics.tick()
                                                             approvingPerkProposal = perk
                                                         },
-                                                        colors = ButtonDefaults.buttonColors(containerColor = TidyEmerald),
+                                                        colors = ButtonDefaults.buttonColors(containerColor = TidyEmerald, contentColor = Color.White),
                                                         shape = RoundedCornerShape(12.dp),
                                                         contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
                                                         modifier = Modifier
@@ -1746,7 +1746,7 @@ fun ParentModeScreen(
                                                     haptics.confirm()
                                                     onResolveIssueAppeal(issue, child, true)
                                                 },
-                                                colors = ButtonDefaults.buttonColors(containerColor = TidyEmerald),
+                                                colors = ButtonDefaults.buttonColors(containerColor = TidyEmerald, contentColor = Color.White),
                                                 shape = RoundedCornerShape(12.dp),
                                                 modifier = Modifier.weight(1f).heightIn(min = 48.dp)
                                             ) {
@@ -1814,7 +1814,7 @@ fun ParentModeScreen(
                                                     haptics.confirm()
                                                     onReviewSpotCheck(spot, true, "")
                                                 },
-                                                colors = ButtonDefaults.buttonColors(containerColor = TidyEmerald),
+                                                colors = ButtonDefaults.buttonColors(containerColor = TidyEmerald, contentColor = Color.White),
                                                 shape = RoundedCornerShape(12.dp),
                                                 modifier = Modifier.heightIn(min = 48.dp)
                                             ) { Text("Pass ✓") }
@@ -1954,7 +1954,7 @@ fun ParentModeScreen(
                                                         onApproveChore(chore, child, true, false)
                                                     }
                                                 },
-                                                colors = ButtonDefaults.buttonColors(containerColor = TidyEmerald),
+                                                colors = ButtonDefaults.buttonColors(containerColor = TidyEmerald, contentColor = Color.White),
                                                 shape = RoundedCornerShape(12.dp),
                                                 contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
                                                 modifier = Modifier
@@ -2212,7 +2212,7 @@ fun ParentModeScreen(
                                                             customBehaviorLabel = ""
                                                         }
                                                     },
-                                                    colors = ButtonDefaults.buttonColors(containerColor = TidyEmerald),
+                                                    colors = ButtonDefaults.buttonColors(containerColor = TidyEmerald, contentColor = Color.White),
                                                     shape = RoundedCornerShape(12.dp),
                                                     contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
                                                     modifier = Modifier.heightIn(min = 48.dp)

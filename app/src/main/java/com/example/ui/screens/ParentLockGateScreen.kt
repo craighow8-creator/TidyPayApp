@@ -77,6 +77,7 @@ import com.example.ui.theme.StatusPurpleText
 import com.example.ui.theme.TidyCanvas
 import com.example.ui.theme.TidyCardWhite
 import com.example.ui.theme.TidyHairline
+import com.example.ui.theme.TidyHeaderDark
 import com.example.ui.theme.TidyNavyDeep
 import com.example.ui.theme.TidyOutlineSubtle
 import com.example.ui.theme.TidyPrimaryText
@@ -400,11 +401,15 @@ fun ParentLockGateScreen(
                             shape = RoundedCornerShape(TidyTokens.ButtonRadius),
                             colors = ButtonDefaults.buttonColors(
                                 containerColor = if (showBiometricAction && !recoveryMode) {
-                                    TidyNavyDeep
+                                    TidyHeaderDark
                                 } else {
                                     MaterialTheme.colorScheme.primary
                                 },
-                                contentColor = MaterialTheme.colorScheme.onPrimary
+                                contentColor = if (showBiometricAction && !recoveryMode) {
+                                    Color.White
+                                } else {
+                                    MaterialTheme.colorScheme.onPrimary
+                                }
                             ),
                             contentPadding = PaddingValues(horizontal = 16.dp, vertical = 14.dp),
                             modifier = Modifier

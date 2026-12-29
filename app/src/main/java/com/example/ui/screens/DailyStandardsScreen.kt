@@ -1704,7 +1704,7 @@ fun StandardsHistorySheet(
                                 text = formatSignedCurrencyPence(earned, currencySymbol),
                                 style = MaterialTheme.typography.titleSmall.tabular(),
                                 fontWeight = FontWeight.Bold,
-                                color = TidyEmerald
+                                color = TidyEmeraldOnContainer
                             )
                         }
                     }
@@ -1858,9 +1858,9 @@ fun EarningsBreakdownSheet(
                                 }
                                 Text(
                                     text = formatSignedCurrencyPence(tx.amountPence, currencySymbol),
-                                    style = MaterialTheme.typography.titleSmall,
+                                    style = MaterialTheme.typography.titleSmall.tabular(),
                                     fontWeight = FontWeight.Bold,
-                                    color = TidyEmerald
+                                    color = TidyEmeraldOnContainer
                                 )
                             }
                         }

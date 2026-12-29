@@ -160,7 +160,10 @@ fun HabitUndoConfirmDialog(
                     onConfirmUndo()
                 },
                 shape = RoundedCornerShape(TidyTokens.ButtonRadius),
-                colors = ButtonDefaults.buttonColors(containerColor = StatusCoralText, contentColor = Color.White),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = MaterialTheme.colorScheme.error,
+                    contentColor = MaterialTheme.colorScheme.onError
+                ),
                 modifier = Modifier
                     .heightIn(min = 48.dp)
                     .testTag("habit_undo_confirm_button")
@@ -305,7 +308,7 @@ fun HabitDetailBottomSheet(
                             Icon(
                                 imageVector = Icons.Rounded.Verified,
                                 contentDescription = "Verified by parent",
-                                tint = TidyEmerald,
+                                tint = TidyEmeraldOnContainer,
                                 modifier = Modifier.size(14.dp)
                             )
                             Text(

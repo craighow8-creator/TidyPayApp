@@ -231,20 +231,20 @@ fun BucketsOverviewCard(
                         .heightIn(min = 48.dp)
                         .testTag("log_give_donation_button"),
                     shape = RoundedCornerShape(TidyTokens.ButtonRadius),
-                    border = BorderStroke(1.dp, StatusSkyText.copy(alpha = 0.45f)),
+                    border = BorderStroke(1.dp, StatusAmberText.copy(alpha = 0.45f)),
                     contentPadding = TidyTokens.ButtonPadding
                 ) {
                     Icon(
                         Icons.Rounded.VolunteerActivism,
                         contentDescription = null,
-                        tint = StatusSkyText,
+                        tint = StatusAmberText,
                         modifier = Modifier.size(18.dp)
                     )
                     Spacer(Modifier.width(8.dp))
                     Text(
                         text = "Donate from Give Jar",
                         fontWeight = FontWeight.SemiBold,
-                        color = StatusSkyText
+                        color = StatusAmberText
                     )
                 }
             }
@@ -481,7 +481,7 @@ fun MilestoneBadgesShelf(
                 ) {
                     Text(
                         text = "${earnedIds.size}/${BadgeEvaluator.ALL_BADGES.size}",
-                        style = MaterialTheme.typography.labelSmall,
+                        style = MaterialTheme.typography.labelSmall.tabular(),
                         fontWeight = FontWeight.Bold,
                         color = StatusPurpleText,
                         modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
@@ -648,7 +648,7 @@ fun ChoreFocusTimerPanel(
                     Column {
                         Text(
                             text = formattedTime,
-                            style = MaterialTheme.typography.titleMedium.copy(fontSize = 18.sp),
+                            style = MaterialTheme.typography.titleMedium.copy(fontSize = 18.sp).tabular(),
                             fontWeight = FontWeight.ExtraBold,
                             color = if (finished) TidyEmeraldOnContainer else TidyNavyDeep,
                             modifier = Modifier.testTag("chore_timer_value_${chore.id}")

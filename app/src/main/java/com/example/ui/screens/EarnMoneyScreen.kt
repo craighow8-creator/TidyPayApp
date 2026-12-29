@@ -836,9 +836,9 @@ private fun ChoreJobCard(
                     horizontalAlignment = Alignment.End,
                     verticalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
-                    Text(valueText, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.ExtraBold, color = TidyNavyDeep)
+                    Text(valueText, style = MaterialTheme.typography.titleLarge.tabular(), fontWeight = FontWeight.ExtraBold, color = TidyNavyDeep)
                     if (chore.rewardTypeEnum == ChoreRewardType.BOTH && chore.rewardPoints > 0L) {
-                        Text("+${chore.rewardPoints} pts", style = MaterialTheme.typography.labelSmall, color = StatusPurpleText)
+                        Text("+${chore.rewardPoints} pts", style = MaterialTheme.typography.labelSmall.tabular(), color = StatusPurpleText)
                     }
 
                     if (inCooldown) {
@@ -870,7 +870,7 @@ private fun ChoreJobCard(
                                     Button(
                                         onClick = onSubmitForApproval,
                                         shape = CircleShape,
-                                        colors = ButtonDefaults.buttonColors(containerColor = TidyEmerald),
+                                        colors = ButtonDefaults.buttonColors(containerColor = TidyEmerald, contentColor = Color.White),
                                         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
                                         modifier = Modifier
                                             .minimumInteractiveComponentSize()

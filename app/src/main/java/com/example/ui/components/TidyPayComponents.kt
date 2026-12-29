@@ -237,7 +237,7 @@ fun BrandShieldLogo(modifier: Modifier = Modifier) {
         Icon(
             imageVector = Icons.Rounded.Check,
             contentDescription = null,
-            tint = TidyNavyDeep,
+            tint = Color(0xFF141624),
             modifier = Modifier.size(14.dp)
         )
     }
@@ -523,14 +523,14 @@ fun ChildAvatarPhotoSection(
 @Composable
 fun StatusPill(
     label: String,
-    @Suppress("UNUSED_PARAMETER") containerColor: Color,
+    containerColor: Color,
     contentColor: Color,
     modifier: Modifier = Modifier
 ) {
     Surface(
         shape = RoundedCornerShape(8.dp),
-        color = TidySurfaceSubtle,
-        border = BorderStroke(1.dp, TidyTintBorder),
+        color = containerColor,
+        border = BorderStroke(0.5.dp, contentColor.copy(alpha = 0.18f)),
         modifier = modifier
     ) {
         Row(
@@ -592,7 +592,7 @@ fun StandardsUnlockProgressBar(
         ) {
             Text(
                 text = "Standards Unlock · $clampedDays / $safeRequired days",
-                style = MaterialTheme.typography.labelLarge,
+                style = MaterialTheme.typography.labelLarge.tabular(),
                 fontWeight = FontWeight.SemiBold,
                 color = TidyTextPrimary,
                 maxLines = 1,
@@ -601,10 +601,10 @@ fun StandardsUnlockProgressBar(
             )
             Spacer(modifier = Modifier.width(8.dp))
             Text(
-                text = if (cashoutUnlocked) "Unlocked ✓" else "$percentUnlocked%",
-                style = MaterialTheme.typography.labelMedium,
+                text = if (cashoutUnlocked) "Unlocked" else "$percentUnlocked%",
+                style = MaterialTheme.typography.labelMedium.tabular(),
                 fontWeight = FontWeight.Bold,
-                color = if (cashoutUnlocked) TidyEmerald else TidyPrimaryText,
+                color = if (cashoutUnlocked) TidyEmeraldOnContainer else TidyPrimaryText,
                 maxLines = 1,
                 softWrap = false
             )

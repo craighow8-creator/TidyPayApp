@@ -578,7 +578,7 @@ internal fun HouseholdSettingsSheet(
                                             }
                                             Surface(
                                                 shape = RoundedCornerShape(12.dp),
-                                                color = if (!newPresetPositive) StatusCoralText else TidySurfaceSubtle,
+                                                color = if (!newPresetPositive) MaterialTheme.colorScheme.error else TidySurfaceSubtle,
                                                 modifier = Modifier
                                                     .weight(1f)
                                                     .minimumInteractiveComponentSize()
@@ -592,14 +592,14 @@ internal fun HouseholdSettingsSheet(
                                                     verticalAlignment = Alignment.CenterVertically
                                                 ) {
                                                     if (!newPresetPositive) {
-                                                        Icon(Icons.Rounded.Check, contentDescription = null, tint = Color.White, modifier = Modifier.size(16.dp))
+                                                        Icon(Icons.Rounded.Check, contentDescription = null, tint = MaterialTheme.colorScheme.onError, modifier = Modifier.size(16.dp))
                                                         Spacer(modifier = Modifier.width(4.dp))
                                                     }
                                                     Text(
                                                         "- Penalty",
                                                         style = MaterialTheme.typography.labelLarge,
                                                         fontWeight = FontWeight.Bold,
-                                                        color = if (!newPresetPositive) Color.White else TidyTextPrimary,
+                                                        color = if (!newPresetPositive) MaterialTheme.colorScheme.onError else TidyTextPrimary,
                                                         maxLines = 1,
                                                         overflow = TextOverflow.Ellipsis
                                                     )
@@ -681,7 +681,8 @@ internal fun HouseholdSettingsSheet(
                                             },
                                             shape = RoundedCornerShape(16.dp),
                                             colors = ButtonDefaults.buttonColors(
-                                                containerColor = if (newPresetPositive) TidyEmerald else StatusCoralText
+                                                containerColor = if (newPresetPositive) TidyEmerald else MaterialTheme.colorScheme.error,
+                                                contentColor = if (newPresetPositive) Color.White else MaterialTheme.colorScheme.onError
                                             ),
                                             contentPadding = PaddingValues(horizontal = 16.dp, vertical = 14.dp),
                                             modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)

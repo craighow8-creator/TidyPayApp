@@ -79,25 +79,25 @@ fun MilestoneConfettiOverlay(
 
     val particles = remember(event.id) {
         val rng = Random(event.id)
-        List(52) {
+        List(22) {
             ConfettiParticle(
-                startXFraction = 0.15f + rng.nextFloat() * 0.70f,
-                startYFraction = 0.08f + rng.nextFloat() * 0.16f,
-                vx = (rng.nextFloat() - 0.5f) * 2.2f,
-                vy = -0.6f - rng.nextFloat() * 0.8f,
-                gravity = 1.9f + rng.nextFloat() * 1.1f,
-                sizeDp = 6f + rng.nextFloat() * 6f,
-                spinDeg = (rng.nextFloat() - 0.5f) * 540f,
-                colorIndex = rng.nextInt(5),
+                startXFraction = 0.18f + rng.nextFloat() * 0.64f,
+                startYFraction = 0.08f + rng.nextFloat() * 0.14f,
+                vx = (rng.nextFloat() - 0.5f) * 1.8f,
+                vy = -0.5f - rng.nextFloat() * 0.6f,
+                gravity = 1.9f + rng.nextFloat() * 0.9f,
+                sizeDp = 5f + rng.nextFloat() * 4f,
+                spinDeg = (rng.nextFloat() - 0.5f) * 360f,
+                colorIndex = rng.nextInt(4),
                 isCircle = rng.nextBoolean()
             )
         }
     }
 
     val palette = if (event.isGold) {
-        listOf(TidyBonusGold, StatusAmberText, TidyCobalt, TidyEmerald, Color(0xFFF97316))
+        listOf(TidyBonusGold, StatusAmberText, TidyCobalt, TidyEmerald)
     } else {
-        listOf(TidyCobalt, TidyEmerald, StatusAmberText, StatusPurpleText, Color(0xFFEC4899))
+        listOf(TidyCobalt, TidyEmerald, StatusPurpleText, TidyBonusGold)
     }
 
     LaunchedEffect(event.id, reducedMotion) {
@@ -163,8 +163,8 @@ fun MilestoneConfettiOverlay(
             Surface(
                 color = TidyCardWhite,
                 shape = CircleShape,
-                shadowElevation = 8.dp,
-                border = BorderStroke(1.5.dp, accent.copy(alpha = 0.45f))
+                shadowElevation = 2.dp,
+                border = BorderStroke(1.dp, accent.copy(alpha = 0.28f))
             ) {
                 Row(
                     modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
@@ -180,7 +180,7 @@ fun MilestoneConfettiOverlay(
                     Text(
                         text = event.title,
                         style = MaterialTheme.typography.labelLarge,
-                        fontWeight = FontWeight.ExtraBold,
+                        fontWeight = FontWeight.SemiBold,
                         color = TidyTextPrimary
                     )
                 }

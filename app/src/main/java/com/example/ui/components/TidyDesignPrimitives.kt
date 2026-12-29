@@ -483,20 +483,9 @@ fun TidySheetDialog(
         containerColor = TidyCardWhite,
         tonalElevation = 0.dp,
         dragHandle = {
-            Column(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalAlignment = Alignment.CenterHorizontally
-            ) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(1.dp)
-                        .background(TidyTintBorder)
-                )
-                BottomSheetDefaults.DragHandle(
-                    color = TidyBorderControl.copy(alpha = 0.65f)
-                )
-            }
+            BottomSheetDefaults.DragHandle(
+                color = TidyBorderControl.copy(alpha = 0.65f)
+            )
         },
         contentWindowInsets = { WindowInsets(0, 0, 0, 0) },
         modifier = modifier
@@ -597,10 +586,11 @@ fun TidyTextField(
 ) {
     val interactionSource = remember { MutableInteractionSource() }
     val isFocused by interactionSource.collectIsFocusedAsState()
+    val focusAccent = TidyPrimaryText
     val focusRingColor by animateColorAsState(
         targetValue = when {
             isFocused && isError -> StatusCoralText.copy(alpha = 0.16f)
-            isFocused -> TidyFocusIndigo.copy(alpha = 0.15f)
+            isFocused -> focusAccent.copy(alpha = 0.15f)
             else -> Color.Transparent
         },
         animationSpec = tween(durationMillis = 150),
@@ -670,15 +660,15 @@ fun TidyTextField(
             focusedContainerColor = TidySurfaceSubtle,
             unfocusedContainerColor = TidySurfaceSubtle,
             errorContainerColor = TidySurfaceSubtle,
-            focusedBorderColor = TidyFocusIndigo,
+            focusedBorderColor = focusAccent,
             unfocusedBorderColor = TidyTintBorder,
             errorBorderColor = StatusCoralText,
-            focusedLabelColor = TidyFocusIndigo,
+            focusedLabelColor = focusAccent,
             unfocusedLabelColor = TidyTextSecondary,
             errorLabelColor = StatusCoralText,
             focusedTextColor = TidyTextPrimary,
             unfocusedTextColor = TidyTextPrimary,
-            cursorColor = TidyFocusIndigo
+            cursorColor = focusAccent
         ),
         modifier = modifier.drawBehind {
             if (focusRingColor.alpha > 0f) {
@@ -1048,13 +1038,13 @@ fun TidySwitch(
         },
         enabled = enabled,
         colors = SwitchDefaults.colors(
-            checkedThumbColor = Color.White,
+            checkedThumbColor = MaterialTheme.colorScheme.onPrimary,
             checkedTrackColor = activeTrackColor,
             checkedBorderColor = activeTrackColor,
             uncheckedThumbColor = Color.White,
             uncheckedTrackColor = TidySwitchTrackOff,
             uncheckedBorderColor = TidyBorderControl,
-            disabledCheckedThumbColor = Color.White,
+            disabledCheckedThumbColor = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.85f),
             disabledCheckedTrackColor = activeTrackColor.copy(alpha = 0.72f),
             disabledCheckedBorderColor = activeTrackColor.copy(alpha = 0.72f),
             disabledUncheckedThumbColor = Color.White.copy(alpha = 0.9f),
@@ -1227,8 +1217,8 @@ fun UnsavedChangesDiscardDialog(
                     },
                     shape = RoundedCornerShape(TidyTokens.ButtonRadius),
                     colors = ButtonDefaults.buttonColors(
-                        containerColor = StatusCoralText,
-                        contentColor = Color.White
+                        containerColor = MaterialTheme.colorScheme.error,
+                        contentColor = MaterialTheme.colorScheme.onError
                     ),
                     modifier = Modifier
                         .weight(1f)

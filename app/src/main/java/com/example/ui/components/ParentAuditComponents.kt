@@ -823,7 +823,7 @@ fun AdminOverrideDialog(
                 },
                 colors = ButtonDefaults.buttonColors(
                     containerColor = TidyEmerald,
-                    contentColor = TidyEmeraldOnContainer
+                    contentColor = Color.White
                 ),
                 modifier = Modifier
                     .heightIn(min = 48.dp)
