@@ -63,6 +63,7 @@ import com.example.ui.components.TidyTokens
 import com.example.ui.components.rememberTidyHaptics
 import com.example.ui.components.tabular
 import com.example.ui.components.tidyHorizontalEdgeFade
+import com.example.ui.theme.FinancialPendingText
 import com.example.ui.theme.StatusAmberContainer
 import com.example.ui.theme.StatusAmberText
 import com.example.ui.theme.StatusPurpleContainer
