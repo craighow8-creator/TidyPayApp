@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    Legacy Auto Backup rules (API 24-30).
+    TidyPay is local-first: exclude device-specific binding, reminder alarms,
+    widget snapshot caches, and appearance overrides from cloud Auto Backup.
+    Parents control cloud copies explicitly via opt-in Google Drive or file export.
+-->
+<full-backup-content>
+    <exclude domain="database" path="." />
+    <exclude domain="file" path="proofs" />
+    <exclude domain="sharedpref" path="tidypay_cloud_sync.xml" />
+    <exclude domain="sharedpref" path="tidypay_device_prefs.xml" />
+    <exclude domain="sharedpref" path="tidypay_reminder_prefs.xml" />
+    <exclude domain="sharedpref" path="tidypay_home_widgets.xml" />
+    <exclude domain="sharedpref" path="tidypay_appearance_prefs.xml" />
+</full-backup-content>

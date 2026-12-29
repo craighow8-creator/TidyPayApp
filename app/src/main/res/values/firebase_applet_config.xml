@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8" standalone="no"?>
+<resources>
+    <string name="firestore_database_id" translatable="false">ai-studio-android-tidypay-fe2b2dcb-31be-4cea-8c43-146fd6b089de</string>
+    <string name="recaptcha_site_key" translatable="false">6LcGt00uAAAAAEbZvYlF7I9kAoswUJzslp0anlW1</string>
+</resources>

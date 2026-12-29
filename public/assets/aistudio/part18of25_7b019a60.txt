@@ -1,0 +1,250 @@
+            <label style="display:flex;align-items:center;gap:8px;font-size:12px;font-weight:600;color:var(--text);margin:4px 0 12px;cursor:pointer;">
+              <input type="checkbox" ${ui.flagTaskRequirePhoto ? 'checked' : ''} onchange="window._act('toggleFlagRequirePhoto', this.checked)" style="width:16px;height:16px;">
+              <span>Ask ${escHtml(kid.name)} to add a fresh photo after fixing</span>
+            </label>
+            <div style="display:flex;gap:8px;">
+              <button class="btn btn-block" onclick="window._act('closeFlagTaskModal')">Cancel</button>
+              <button class="btn btn-red btn-block" onclick="window._act('confirmFlagTask')">Send Flag</button>
+            </div>
+          </div>
+        </div>
+      ` : ''}
+    `;
+  }
+
+  function renderFullScreenAdmin(now, todayStr, cycleKey, fridayPayday, submittedSpotsCount, appealedIssuesCount, pendingClaimsCount, pendingCashoutsCount) {
+    const submittedSpots = state.spotChecks.filter(s => s.status === 'submitted');
+    const openSpots = state.spotChecks.filter(s => s.status === 'requested');
+    const appealedIssues = (state.issueLogs || []).filter(i => i.appealStatus === 'appealed');
+    const recentOpenIssues = (state.issueLogs || []).filter(i => i.appealStatus === 'none');
+    const pendingClaims = state.claims.filter(c => c.status === 'pending');
+    const pendingCashouts = state.cashouts.filter(c => c.status === 'pending');
+    const inboxBadge = submittedSpotsCount + appealedIssuesCount + pendingClaimsCount + pendingCashoutsCount;
+    const gliderIndex = ui.adminTab === 'setup' ? 1 : (ui.adminTab === 'settings' ? 2 : 0);
+
+    let body = `
+      <div class="admin-fullscreen" style="padding:0;">
+        <div class="app-shell" style="padding-bottom:64px;">
+          <div class="sky-header-wrap">
+            <div class="topbar">
+              <button type="button" class="sky-back-btn" onclick="window._act('closeAdmin')">
+                <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg>
+                <span>Admin HQ</span>
+              </button>
+              <span class="sky-chip">${ui.syncBusy ? 'Syncing…' : (syncConfig.familySecret ? escHtml((ui.syncStatusText || 'Cloud ready').replace(/KV/gi, 'cloud').replace(/Pulled/gi, 'Synced')) : 'Local only')}</span>
+            </div>
+          </div>
+          <div class="content-pad">
+            <div class="admin-header-clean" style="margin-bottom:10px;">
+            <div class="admin-title-group">
+              <span class="admin-sync-line">
+                <span class="admin-sync-dot ${ui.syncBusy ? 'busy' : ''}"></span>
+                <span>Quick Actions</span>
+              </span>
+            </div>
+            <div class="admin-header-actions">
+              <button class="btn btn-sm btn-red" onclick="window._act('openIssueModal')">Log Issue</button>
+              <button class="btn btn-sm btn-purple" onclick="window._act('openSpotModal')">Spot Check</button>
+            </div>
+          </div>
+
+          <div class="overview-strip" style="grid-template-columns:repeat(${getKidIds().length === 1 ? 1 : 2},1fr);">
+            ${getKidIds().map(id => {
+              const kid = state.kids[id];
+              const tasks = getTasksForKidAndDate(id, now);
+              const rec = ensureDayRecord(todayStr, id);
+              const done = rec.excused ? tasks.length : tasks.filter(t => rec.completedIds.includes(t.id)).length;
+              const kp = tasks.length ? Math.round((done / tasks.length) * 100) : 100;
+              const cyc = getCycleEarnings(id, cycleKey);
+              const actToday = kid.lastActiveDate === todayStr;
+              return `
+                <div class="ov-card" onclick="window._act('openChildAudit','${id}')">
+                  <div class="ov-top-row">
+                    <div class="ov-identity">
+                      <div class="avatar-glow-ring active-focus">${renderKidAvatar(kid, 34)}</div>
+                      <div class="ov-name-block">
+                        <div class="ov-name">${escHtml(kid.name)}</div>
+                        <div class="ov-tap-hint">Audit ›</div>
+                      </div>
+                    </div>
+                    <span class="badge mono-num ${rec.forfeited ? 'red' : (done === tasks.length ? 'green' : 'blue')}">${rec.forfeited ? 'Forfeited' : (rec.excused ? 'Excused' : `${done}/${tasks.length}`)}</span>
+                  </div>
+                  <div class="ov-mini-track"><div class="ov-mini-fill" style="width:${kp}%;"></div></div>
+                  <div class="ov-pulse">
+                    <span class="pulse-dot ${actToday ? 'active' : 'idle'}"></span>
+                    <span>${actToday ? formatTimeAgo(kid.lastActiveAt) : 'Idle today'}</span>
+                  </div>
+                  <div class="ov-line"><span>Owed Friday</span><span class="mono-num">${xpToGBP(getTotalXp(id))}</span></div>
+                  <div class="ov-line"><span>Standards (wk)</span><span class="mono-num">${cyc.daysCompleted}/7</span></div>
+                </div>
+              `;
+            }).join('')}
+          </div>
+
+          <div class="admin-tabs">
+            <div class="admin-tab-glider" style="transform:translateX(${gliderIndex * 100}%);"></div>
+            <button class="admin-tab ${ui.adminTab === 'inbox' ? 'active' : ''}" onclick="window._act('setAdminTab','inbox')">
+              Inbox ${inboxBadge > 0 ? `<span class="tab-count">${inboxBadge}</span>` : ''}
+            </button>
+            <button class="admin-tab ${ui.adminTab === 'setup' ? 'active' : ''}" onclick="window._act('setAdminTab','setup')">
+              Jobs &amp; Setup
+            </button>
+            <button class="admin-tab ${ui.adminTab === 'settings' ? 'active' : ''}" onclick="window._act('setAdminTab','settings')">
+              Settings
+            </button>
+          </div>
+    `;
+
+    if (ui.adminTab === 'inbox') {
+      if (appealedIssues.length > 0 || recentOpenIssues.length > 0) {
+        body += `<div class="section-title"><span>Logged Issues &amp; Appeals</span><span class="badge red">${appealedIssues.length} appealed</span></div>`;
+      }
+
+      appealedIssues.forEach(iss => {
+        body += `
+          <div class="card" style="border-color:rgba(245,158,11,0.55);">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
+              <strong>${state.kids[iss.kidId].name} — ${escHtml(iss.title)}</strong>
+              <span class="badge amber">Appealed ${escHtml(iss.appealedAt)}</span>
+            </div>
+            <div style="font-size:12px;color:var(--text);margin:5px 0;">
+              <strong>Kid appeal:</strong> ${escHtml(iss.appealNote)}
+            </div>
+            <div style="font-size:12px;color:var(--muted);margin-bottom:8px;">
+              Original adjustment: ${iss.xpDeduction > 0 ? `-${iss.xpDeduction} XP` : '£0.00'}${iss.forfeitAllowance ? ` · Today's base allowance forfeited` : ''}
+            </div>
+            <div style="display:flex;gap:8px;">
+              <button class="btn btn-sm btn-green" style="flex:1;" onclick="window._act('resolveAppeal','${iss.id}',1)">✓ Uphold Appeal (Restore)</button>
+              <button class="btn btn-sm" style="flex:1;" onclick="window._act('resolveAppeal','${iss.id}',0)">Keep Penalty</button>
+            </div>
+          </div>
+        `;
+      });
+
+      recentOpenIssues.forEach(iss => {
+        body += `
+          <div class="card" style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
+            <div>
+              <strong>${state.kids[iss.kidId].name} — ${escHtml(iss.title)}</strong>
+              <div style="font-size:12px;color:var(--muted);">
+                ${iss.xpDeduction > 0 ? `-${iss.xpDeduction} XP` : 'No deduction'}${iss.forfeitAllowance ? ' · Base allowance forfeited' : ''} · ${escHtml(iss.time)}
+              </div>
+            </div>
+            <button class="btn btn-sm" onclick="window._act('resolveAppeal','${iss.id}',0)">Close</button>
+          </div>
+        `;
+      });
+
+      if (submittedSpots.length > 0 || openSpots.length > 0) {
+        body += `<div class="section-title"><span>📸 Photo Spot Checks</span><span class="badge purple">${submittedSpots.length} ready · ${openSpots.length} waiting</span></div>`;
+      }
+
+      submittedSpots.forEach(sc => {
+        body += `
+          <div class="card" style="border-color:rgba(168,85,247,0.5);">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
+              <strong>📸 ${state.kids[sc.kidId].name} — ${escHtml(sc.room)}</strong>
+              <span class="badge green">Photos Sent ${escHtml(sc.submittedAt)}</span>
+            </div>
+            <div class="spot-photo-grid">
+              ${sc.photos.map((src, idx) => `
+                <div class="spot-thumb-wrap">
+                  <img src="${src}" alt="Proof ${idx + 1}" onclick="window._act('openAdminLightbox','${sc.id}',${idx})">
+                </div>
+              `).join('')}
+            </div>
+            <div style="font-size:12px;color:var(--muted);margin-bottom:8px;">Tap any photo to zoom in full screen.</div>
+            <div style="display:flex;gap:8px;">
+              <button class="btn btn-sm btn-green" style="flex:1;" onclick="window._act('passSpot','${sc.id}')">✓ Looks Good (Pass)</button>
+              <button class="btn btn-sm btn-red" style="flex:1;" onclick="window._act('openSpotReject','${sc.id}')">↩ Send Back</button>
+            </div>
+          </div>
+        `;
+      });
+
+      openSpots.forEach(sc => {
+        body += `
+          <div class="card" style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
+            <div>
+              <strong>⏳ ${state.kids[sc.kidId].name} — ${escHtml(sc.room)}</strong>
+              <div style="font-size:12px;color:var(--muted);">Requested at ${escHtml(sc.requestedAt)} · Waiting for photos</div>
+            </div>
+            <button class="btn btn-sm" onclick="window._act('cancelSpot','${sc.id}')">Cancel</button>
+          </div>
+        `;
+      });
+
+      body += `<div class="section-title"><span>⚡ Jobs Waiting for Your Approval (${pendingClaims.length})</span></div>`;
+      if (pendingClaims.length === 0) {
+        body += `<div class="card" style="color:var(--muted);font-size:14px;">No bonus jobs waiting for approval right now.</div>`;
+      }
+      pendingClaims.forEach(cl => {
+        const jpKey = `${cl.kidId}_${cl.dateStr || todayStr}_${cl.jobId}`;
+        const jp = (state.jobProofs && state.jobProofs[jpKey]) || null;
+        body += `
+          <div class="card">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
+              <strong>${state.kids[cl.kidId].name} — ${escHtml(cl.jobTitle)}</strong>
+              <span class="badge green mono-num">+${xpToGBP(cl.xp)}</span>
+            </div>
+            <div style="font-size:12px;color:var(--muted);margin:4px 0 8px;">Claimed today at ${escHtml(cl.createdAt)}</div>
+            ${jp && (jp.before || jp.after) ? `
+              <div class="tp-ba-grid" style="margin-bottom:10px;">
+                ${jp.before ? `<div class="tp-ba-slot"><span class="tp-ba-lbl">Before</span><img src="${jp.before}" class="tp-ba-thumb" alt="Before" onclick="window._act('openJobProofLightbox','${jpKey}','before')"></div>` : ''}
+                ${jp.after ? `<div class="tp-ba-slot"><span class="tp-ba-lbl">After</span><img src="${jp.after}" class="tp-ba-thumb" alt="After" onclick="window._act('openJobProofLightbox','${jpKey}','after')"></div>` : ''}
+              </div>
+            ` : `<div style="font-size:12px;color:#92400E;font-weight:600;margin-bottom:8px;">⚠️ Important: Photos stay on the device that took them (not synced to cloud KV) so payload size stays fast—verify in person or on that phone.</div>`}
+            <div style="display:flex;gap:8px;">
+              <button class="btn btn-sm btn-green" style="flex:1;" onclick="window._act('approveClaim','${cl.id}',0)">✓ Approve</button>
+              <button class="btn btn-sm btn-amber" style="flex:1;" onclick="window._act('approveClaim','${cl.id}',25)">⭐ Excellent +25%</button>
+              <button class="btn btn-sm btn-red" style="flex:1;" onclick="window._act('openReject','${cl.id}')">↩ Send Back</button>
+            </div>
+          </div>
+        `;
+      });
+
+      if (pendingCashouts.length > 0) {
+        body += `<div class="section-title"><span>Earlier Cashout Requests (${pendingCashouts.length})</span></div>`;
+      }
+      pendingCashouts.forEach(co => {
+        body += `
+          <div class="card" style="display:flex;justify-content:space-between;align-items:center;gap:10px;">
+            <div>
+              <strong>${state.kids[co.kidId].name} — £${co.cashAmount.toFixed(2)} ${escHtml(co.label || 'Cash')}</strong>
+              <div style="font-size:12px;color:var(--muted);">${co.xpCost} XP · Requested ${escHtml(co.createdAt)}</div>
+            </div>
+            <div style="display:flex;gap:6px;flex-shrink:0;">
+              <button class="btn btn-sm btn-green" onclick="window._act('markCashoutPaid','${co.id}')">Mark Cash Paid</button>
+              <button class="btn btn-sm btn-red" onclick="window._act('refundCashout','${co.id}')">Reject &amp; Refund</button>
+            </div>
+          </div>
+        `;
+      });
+
+      const presets = Array.isArray(state.behaviorPresets) ? state.behaviorPresets : [];
+      const rewardPresets = presets.filter(p => p.xp > 0);
+      const penaltyPresets = presets.filter(p => p.xp < 0);
+      const targetKidObj = state.kids[ui.behavTargetKid] || state.kids[getKidIds()[0]] || { name: 'Child' };
+
+      body += `
+        <div class="section-title">
+          <span>One-Tap Behaviour Adjustments</span>
+          ${ui.lastBehaviorAction
+            ? `<button class="btn btn-sm" onclick="window._act('undoBehavior')">↩ Undo Last</button>`
+            : `<span class="badge blue">Instant £</span>`
+          }
+        </div>
+        <div class="card">
+          <div class="behav-kid-bar" style="grid-template-columns:repeat(${Math.min(2, getKidIds().length || 1)},1fr);">
+            ${getKidIds().map(id => `
+              <button class="behav-kid-btn ${ui.behavTargetKid === id ? 'active' : ''}" onclick="window._act('pickBehavKid','${id}')">
+                ${escHtml(state.kids[id].name)} (<span class="mono-num">${xpToGBP(getTotalXp(id))}</span>)
+              </button>
+            `).join('')}
+          </div>
+
+          <div class="behav-sublabel" style="color:#0F766E;">＋ Quick Reward (${targetKidObj.name})</div>
+          <div class="behav-grid">
+            ${rewardPresets.map(p => `
+              <button class="behav-btn reward" onclick="window._act('tapBehavior','${p.id}')">
+                <div class="behav-btn-top">

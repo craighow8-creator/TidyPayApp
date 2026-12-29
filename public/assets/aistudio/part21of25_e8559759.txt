@@ -1,0 +1,247 @@
+          <label style="display:flex;align-items:center;gap:8px;font-size:12px;font-weight:700;color:var(--text);margin:4px 0 10px;cursor:pointer;">
+            <input type="checkbox" ${syncConfig.autoSync ? 'checked' : ''} onchange="window._act('toggleAutoSync', this.checked)" style="width:16px;height:16px;">
+            <span>Auto-sync on changes &amp; Admin unlock</span>
+          </label>
+          <div style="display:flex;gap:8px;">
+            <button class="btn btn-sm btn-green" style="flex:1;" ${ui.syncBusy ? 'disabled' : ''} onclick="window._act('pushCloud')">
+              ${ui.syncBusy ? 'Syncing...' : '↑ Push to KV'}
+            </button>
+            <button class="btn btn-sm btn-primary" style="flex:1;" ${ui.syncBusy ? 'disabled' : ''} onclick="window._act('pullCloud')">
+              ${ui.syncBusy ? 'Syncing...' : '↓ Pull from KV'}
+            </button>
+          </div>
+          ${ui.syncStatusText ? `<div style="font-size:12px;color:var(--muted);margin-top:8px;">Status: ${escHtml(ui.syncStatusText)}</div>` : ''}
+          <button class="btn btn-sm btn-amber btn-block" style="margin-top:10px;" onclick="window._act('openRelinkModal')">🔄 Reset &amp; Re-link Device</button>
+        </div>
+
+        <div class="section-title"><span>Save a Backup Copy</span></div>
+        <div class="card">
+          <p style="font-size:12px;color:var(--muted);margin:0 0 10px;">
+            Think of this like saving a spare copy of your family's scores and chores to your phone. Before resetting or pulling older data from the cloud, save a backup copy so nothing gets lost by accident.
+          </p>
+          <button type="button" class="btn btn-sm btn-primary btn-block" style="margin-bottom:8px;" onclick="window._act('downloadSafetyBackup')">Save Backup Copy to Phone</button>
+          <button type="button" class="btn btn-sm btn-green btn-block" style="margin-bottom:8px;" onclick="window._act('downloadHtmlFile')">Download App Copy (index.html)</button>
+          <div style="display:flex;gap:8px;">
+            <button type="button" class="btn btn-sm" style="flex:1;" onclick="window._act('exportCode')">Copy Sync Code</button>
+            <button type="button" class="btn btn-sm" style="flex:1;" onclick="window._act('importCode')">Paste Sync Code</button>
+          </div>
+        </div>
+
+        <div class="section-title"><span>Security &amp; Reset</span></div>
+        <div class="card">
+          <div class="field">
+            <label>Change Admin PIN (shared for you &amp; Kelly)</label>
+            <div style="display:flex;gap:8px;">
+              <input type="text" id="newPinInput" maxlength="6" class="mono-num" value="" placeholder="Set new PIN (4+ digits)">
+              <button class="btn btn-sm btn-purple" onclick="window._act('changePin')">Save PIN</button>
+            </div>
+          </div>
+          <div style="margin-top:12px;padding-top:10px;border-top:1px solid var(--hairline);display:flex;flex-direction:column;gap:8px;">
+            <button type="button" class="btn btn-sm btn-block" onclick="window._act('replayOnboarding')">Replay Setup Guide</button>
+            <button type="button" class="btn btn-sm btn-red btn-block" onclick="window._act('factoryReset')">Reset App to Fresh Default Data</button>
+          </div>
+        </div>
+      `;
+    }
+
+    body += `
+          </div>
+        </div>
+      </div>
+      ${renderChildAuditModal(now, todayStr, cycleKey)}
+    `;
+    return body;
+  }
+
+  function getKidIds() {
+    return Object.keys(state.kids || {});
+  }
+
+  function renderOnboardingWizard() {
+    if (!ui.onboardingOpen) return '';
+    const step = Math.max(1, Math.min(4, ui.onboardingStep || 1));
+    const colors = [
+      { label: 'Blue', hex: '#1769D2' },
+      { label: 'Amber', hex: '#D97706' },
+      { label: 'Green', hex: '#16A477' },
+      { label: 'Purple', hex: '#6D28D9' },
+      { label: 'Rose', hex: '#E11D48' },
+      { label: 'Navy', hex: '#0B2559' }
+    ];
+    let stepTitle = 'Welcome to TidyPay';
+    let stepSub = 'Daily standards, photo-verified chores, and Friday payouts — zero bank cards.';
+    let cardInner = '';
+
+    if (step === 1) {
+      stepTitle = 'Run chores without the nagging';
+      stepSub = 'Built for families: clear expectations, verified jobs, and real pocket money tracked in one place.';
+      cardInner = `
+        <div class="onb-loop">
+          <div class="onb-loop-tile">
+            <div class="onb-loop-ico"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6L9 17l-5-5"/></svg></div>
+            <div class="onb-loop-lbl">Daily Standards</div>
+          </div>
+          <div class="onb-loop-tile">
+            <div class="onb-loop-ico"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg></div>
+            <div class="onb-loop-lbl">Photo Proof</div>
+          </div>
+          <div class="onb-loop-tile">
+            <div class="onb-loop-ico"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="5" width="20" height="14" rx="2"/><line x1="2" y1="10" x2="22" y2="10"/></svg></div>
+            <div class="onb-loop-lbl">Flexible Pay</div>
+          </div>
+        </div>
+        <div class="onb-feature">
+          <div class="onb-num">1</div>
+          <div>
+            <div style="font-weight:700;font-size:14px;">Standards unlock payouts</div>
+            <div style="font-size:12px;color:var(--muted);">Everyday routines stay separate from paid chores.</div>
+          </div>
+        </div>
+        <div class="onb-feature">
+          <div class="onb-num">2</div>
+          <div>
+            <div style="font-weight:700;font-size:14px;">Verified approvals in Admin HQ</div>
+            <div style="font-size:12px;color:var(--muted);">Approve, add a +25% bonus, or send back with a note.</div>
+          </div>
+        </div>
+        <div class="onb-feature">
+          <div class="onb-num">3</div>
+          <div>
+            <div style="font-weight:700;font-size:14px;">Your schedule, no bank cards</div>
+            <div style="font-size:12px;color:var(--muted);">Track cash or vouchers on your own cadence.</div>
+          </div>
+        </div>
+        <div style="display:flex;flex-direction:column;align-items:center;gap:6px;margin-top:18px;">
+          <button type="button" class="btn btn-primary btn-block" style="padding:12px 14px;font-size:14px;" onclick="window._act('onbNext', 2)">Start Setup</button>
+          <button type="button" class="onb-skip-link" onclick="window._act('onbSkip')">Already set up? Enter app</button>
+        </div>
+      `;
+    } else if (step === 2) {
+      stepTitle = 'Protect Admin HQ';
+      stepSub = 'Set a 4–6 digit PIN to lock approvals, payouts, and household settings.';
+      const pinVal = (ui.onbPin || '').trim();
+      const pinOk = pinVal.length >= 4;
+      cardInner = `
+        <div class="field">
+          <label>New Admin PIN (4–6 digits)</label>
+          <div class="onb-pin-wrap">
+            <input type="${ui.onbShowPin ? 'text' : 'password'}" inputmode="numeric" maxlength="6" class="mono-num" style="padding-right:58px;font-size:18px;letter-spacing:0.18em;" placeholder="e.g. 2468" value="${escHtml(ui.onbPin || '')}" oninput="window._act('onbTypePin', this.value)">
+            <button type="button" class="onb-pin-toggle" onclick="window._act('onbTogglePin')">${ui.onbShowPin ? 'Hide' : 'Show'}</button>
+          </div>
+        </div>
+        <div style="font-size:12px;padding:10px 12px;border-radius:12px;background:var(--surface-2);color:var(--muted);line-height:1.45;margin-bottom:14px;">
+          <strong>Note:</strong> This is a local household lock stored on this phone to keep kids out of Admin HQ. Leave blank to keep <strong>${escHtml(state.pin || '1234')}</strong>.
+        </div>
+        <div style="display:flex;gap:8px;">
+          <button type="button" class="btn btn-block" onclick="window._act('onbNext', 1)">← Back</button>
+          <button type="button" class="btn btn-primary btn-block" onclick="window._act('onbSavePin')">${pinOk ? 'Save PIN &amp; Next →' : 'Keep ' + escHtml(state.pin || '1234') + ' →'}</button>
+        </div>
+      `;
+    } else if (step === 3) {
+      stepTitle = 'Add your first child';
+      stepSub = 'Preview updates live. You can add more children anytime in Admin HQ.';
+      const previewName = (ui.onbChildName || '').trim() || 'Child Name';
+      const previewInitial = ((ui.onbChildName || '').trim().charAt(0) || '?').toUpperCase();
+      cardInner = `
+        <div class="onb-avatar-preview">
+          <div class="onb-avatar-circle" style="background:${escHtml(ui.onbChildColor || '#1769D2')};">${escHtml(previewInitial)}</div>
+          <div style="min-width:0;">
+            <div style="font-size:16px;font-weight:800;color:var(--text);">${escHtml(previewName)}</div>
+            <div style="font-size:12px;color:var(--muted);">${ui.onbAssignThisPhone ? 'This phone will lock to their dashboard' : 'Managed from Shared / Admin mode'}</div>
+          </div>
+        </div>
+        <div class="field">
+          <label>Child's Name</label>
+          <input type="text" placeholder="e.g. Sam" value="${escHtml(ui.onbChildName || '')}" oninput="window._act('onbTypeName', this.value)">
+        </div>
+        <div class="field">
+          <label>Date of Birth <span style="font-weight:400;color:var(--muted);">(optional, stored on this phone only)</span></label>
+          <input type="date" value="${escHtml(ui.onbChildDob || '')}" onchange="window._act('onbTypeDob', this.value)" style="width:100%;background:var(--surface);border:1px solid var(--border);color:var(--text);border-radius:12px;padding:10px 12px;font-size:14px;font-family:inherit;">
+        </div>
+        <div class="field">
+          <label>Profile Colour</label>
+          <div style="display:grid;grid-template-columns:repeat(6,1fr);gap:8px;margin-top:4px;">
+            ${colors.map(c => `
+              <button type="button" title="${c.label}" onclick="window._act('onbPickColor','${c.hex}')" style="height:36px;border-radius:10px;border:${ui.onbChildColor === c.hex ? '2.5px solid var(--text)' : '1.5px solid var(--border)'};background:${c.hex};cursor:pointer;display:grid;place-items:center;color:#fff;font-size:13px;font-weight:800;">
+                ${ui.onbChildColor === c.hex ? '✓' : ''}
+              </button>
+            `).join('')}
+          </div>
+        </div>
+        <label style="display:flex;align-items:center;gap:8px;font-size:12px;font-weight:600;color:var(--text);margin:8px 0 14px;cursor:pointer;">
+          <input type="checkbox" ${ui.onbAssignThisPhone ? 'checked' : ''} onchange="window._act('onbToggleAssign', this.checked)" style="width:16px;height:16px;">
+          <span>This is their phone (lock to their dashboard)</span>
+        </label>
+        <div style="display:flex;gap:8px;">
+          <button type="button" class="btn btn-block" onclick="window._act('onbNext', 2)">← Back</button>
+          <button type="button" class="btn btn-primary btn-block" onclick="window._act('onbToStep4')">Next →</button>
+        </div>
+      `;
+    } else {
+      stepTitle = 'Choose your starting setup';
+      stepSub = 'Pick a clean starter list or begin with a blank canvas.';
+      const mode = ui.onbStarterMode || 'starter';
+      const payCadence = state.payoutSchedule || 'weekly_friday';
+      cardInner = `
+        <div class="field" style="margin-bottom:12px;">
+          <label>Payout Schedule</label>
+          <select onchange="window._act('updatePayoutSchedule', this.value)">
+            <option value="weekly_friday" ${payCadence === 'weekly_friday' ? 'selected' : ''}>Weekly · Friday</option>
+            <option value="weekly_sunday" ${payCadence === 'weekly_sunday' ? 'selected' : ''}>Weekly · Sunday</option>
+            <option value="monthly" ${payCadence === 'monthly' ? 'selected' : ''}>Monthly</option>
+            <option value="flexible" ${payCadence === 'flexible' ? 'selected' : ''}>Flexible / On-Demand</option>
+          </select>
+        </div>
+        <button type="button" class="onb-choice-card ${mode === 'starter' ? 'active' : ''}" onclick="window._act('onbPickStarter','starter')">
+          <span style="font-size:20px;">✨</span>
+          <div>
+            <div style="font-size:14px;font-weight:800;color:var(--text);">3 Starter Standards</div>
+            <div style="font-size:12px;color:var(--muted);margin-top:2px;">Up &amp; ready on time, tidy up after eating, and bedroom reset. Edit or delete anytime.</div>
+          </div>
+        </button>
+        <button type="button" class="onb-choice-card ${mode === 'blank' ? 'active' : ''}" onclick="window._act('onbPickStarter','blank')">
+          <span style="font-size:20px;">🧱</span>
+          <div>
+            <div style="font-size:14px;font-weight:800;color:var(--text);">Blank Canvas</div>
+            <div style="font-size:12px;color:var(--muted);margin-top:2px;">Start with zero tasks and build your own standards &amp; paid jobs in Admin HQ.</div>
+          </div>
+        </button>
+        <div style="display:flex;gap:8px;margin-top:12px;">
+          <button type="button" class="btn btn-block" onclick="window._act('onbNext', 3)">← Back</button>
+          <button type="button" class="btn btn-green btn-block" style="padding:12px 14px;font-size:14px;" onclick="window._act('onbFinish')">Launch TidyPay</button>
+        </div>
+      `;
+    }
+
+    return `
+      <div class="onb-backdrop">
+        <div class="onb-shell">
+          <div class="onb-hero">
+            <div class="onb-top-row">
+              <div class="onb-brand">
+                <div class="onb-brand-mark">T</div>
+                <span>TidyPay</span>
+              </div>
+              <span class="onb-step-pill">Step ${step} of 4</span>
+            </div>
+            <div class="onb-steps">
+              <div class="onb-step-bar ${step >= 1 ? 'active' : ''}"></div>
+              <div class="onb-step-bar ${step >= 2 ? 'active' : ''}"></div>
+              <div class="onb-step-bar ${step >= 3 ? 'active' : ''}"></div>
+              <div class="onb-step-bar ${step >= 4 ? 'active' : ''}"></div>
+            </div>
+            <div style="font-size:23px;font-weight:800;letter-spacing:-0.025em;line-height:1.18;">${stepTitle}</div>
+            <div style="font-size:13px;color:rgba(255,255,255,0.84);margin-top:6px;line-height:1.42;">${stepSub}</div>
+          </div>
+          <div class="onb-body">
+            <div class="onb-card">
+              ${cardInner}
+            </div>
+          </div>
+        </div>
+      </div>
+    `;
+  }
+
+  function renderAddChildModal() {
+    if (!ui.addChildModalOpen) return '';

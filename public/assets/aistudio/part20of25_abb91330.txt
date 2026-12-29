@@ -1,0 +1,257 @@
+                        <option value="morning" ${(t.period || 'after_school') === 'morning' ? 'selected' : ''}>Morning</option>
+                        <option value="after_school" ${(t.period || 'after_school') === 'after_school' ? 'selected' : ''}>After-School / Day</option>
+                        <option value="evening" ${(t.period || 'after_school') === 'evening' ? 'selected' : ''}>Evening</option>
+                      </select>
+                    </div>
+                    <div class="field">
+                      <label>Days</label>
+                      <select id="editRtSchool_${t.id}">
+                        <option value="false" ${!t.schoolOnly ? 'selected' : ''}>Every Day (Mon–Sun)</option>
+                        <option value="true" ${t.schoolOnly ? 'selected' : ''}>School Days Only (Mon–Fri)</option>
+                      </select>
+                    </div>
+                  </div>
+                  <label style="display:flex;align-items:center;gap:8px;font-size:12px;font-weight:700;color:var(--text);margin:4px 0 10px;cursor:pointer;">
+                    <input type="checkbox" id="editRtTeam_${t.id}" ${t.sharedTeam ? 'checked' : ''} style="width:16px;height:16px;">
+                    <span>🤝 Shared Team Task (ticking off for one ticks off for both)</span>
+                  </label>
+                  <div style="display:flex;gap:8px;">
+                    <button class="btn btn-sm btn-green" style="flex:1;" onclick="window._act('saveEditRoutineTask','${t.id}')">✓ Save Changes</button>
+                    <button class="btn btn-sm" style="flex:1;" onclick="window._act('cancelEditRoutineTask')">Cancel</button>
+                  </div>
+                </div>
+              `;
+            }
+            return `
+              <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px 0;border-bottom:1px solid var(--hairline);">
+                <div style="min-width:0;flex:1;">
+                  <div style="font-size:14px;font-weight:700;">
+                    ${t.icon || '✅'} ${escHtml(t.title)}
+                    ${t.sharedTeam ? `<span class="badge purple" style="margin-left:4px;">🤝 Team</span>` : ''}
+                  </div>
+                  <div style="font-size:12px;color:var(--muted);margin-top:2px;">
+                    ${periodLabel} · ${t.schoolOnly ? 'Mon–Fri' : 'Every day'} · ${t.kid === 'all' ? 'Both' : state.kids[t.kid].name}
+                  </div>
+                </div>
+                <div style="display:flex;gap:5px;flex-shrink:0;">
+                  <button class="btn btn-sm" onclick="window._act('editRoutineTask','${t.id}')">Edit</button>
+                  <button class="btn btn-sm btn-red" onclick="window._act('deleteRoutineTask','${t.id}')">Delete</button>
+                </div>
+              </div>
+            `;
+          }).join('')}
+
+          <div style="margin-top:12px;padding-top:10px;border-top:1px solid var(--hairline);">
+            <div style="font-weight:700;font-size:14px;margin-bottom:8px;">+ Add Daily Standard</div>
+            <div class="row-2">
+              <div class="field">
+                <label>Icon Glyph</label>
+                <input type="text" id="newRtIcon" value="✅" maxlength="4">
+              </div>
+              <div class="field">
+                <label>Who</label>
+                <select id="newRtKid"><option value="all">All Children</option>${getKidIds().map(id => `<option value="${id}">${escHtml(state.kids[id].name)} Only</option>`).join('')}</select>
+              </div>
+            </div>
+            <div class="field">
+              <input type="text" id="newRtTitle" placeholder="Task title (e.g. Feed dogs)">
+            </div>
+            <div class="field">
+              <input type="text" id="newRtDesc" placeholder="Short description / standard">
+            </div>
+            <div class="field">
+              <textarea id="newRtSteps" rows="2" placeholder="Optional ⓘ checklist steps (one per line)" style="resize:vertical;"></textarea>
+            </div>
+            <div class="row-2">
+              <div class="field">
+                <label>Time of Day</label>
+                <select id="newRtPeriod">
+                  <option value="morning">Morning</option>
+                  <option value="after_school" selected>After-School / Day</option>
+                  <option value="evening">Evening</option>
+                </select>
+              </div>
+              <div class="field">
+                <label>Days</label>
+                <select id="newRtSchool">
+                  <option value="false">Every Day (Mon–Sun)</option>
+                  <option value="true">School Days Only (Mon–Fri)</option>
+                </select>
+              </div>
+            </div>
+            <label style="display:flex;align-items:center;gap:8px;font-size:12px;font-weight:700;color:var(--text);margin:2px 0 10px;cursor:pointer;">
+              <input type="checkbox" id="newRtTeam" style="width:16px;height:16px;">
+              <span>🤝 Shared Team Task (done by one counts for both)</span>
+            </label>
+            <button class="btn btn-primary btn-block" onclick="window._act('addRoutineTask')">Add to Standards</button>
+          </div>
+        </div>
+      `;
+    }
+
+    if (ui.adminTab === 'settings') {
+      const solarNow = getDronfieldSolarInfo(now, 'auto');
+      body += `
+        <div class="section-title"><span>Device Assignment</span></div>
+        <div class="card">
+          <p style="font-size:12px;color:var(--muted);margin:0 0 10px;">
+            Choose who uses this phone. Assigned phones lock directly to that child's dashboard.
+          </p>
+          <div class="device-radio-list">
+            ${getKidIds().map(id => {
+              const k = state.kids[id];
+              const isSel = deviceOwner === id;
+              return `
+                <button type="button" class="device-radio-row ${isSel ? 'active' : ''}" onclick="window._act('setDeviceOwner','${id}')">
+                  <div class="device-radio-left">
+                    ${renderKidAvatar(k, 34)}
+                    <div>
+                      <div class="device-radio-title">${escHtml(k.name)}'s Phone</div>
+                      <div class="device-radio-sub">Locked to ${escHtml(k.name)}'s dashboard</div>
+                    </div>
+                  </div>
+                  <span class="device-radio-check">${isSel ? '✓' : ''}</span>
+                </button>
+              `;
+            }).join('')}
+            <button type="button" class="device-radio-row ${deviceOwner === 'shared' ? 'active' : ''}" onclick="window._act('setDeviceOwner','shared')">
+              <div class="device-radio-left">
+                <div style="width:34px;height:34px;border-radius:50%;background:var(--primary-soft);display:grid;place-items:center;font-size:16px;font-weight:800;color:var(--primary);">H</div>
+                <div>
+                  <div class="device-radio-title">Shared / Admin</div>
+                  <div class="device-radio-sub">Can view and switch between all profiles</div>
+                </div>
+              </div>
+              <span class="device-radio-check">${deviceOwner === 'shared' ? '✓' : ''}</span>
+            </button>
+          </div>
+          <div style="margin-top:10px;padding-top:9px;border-top:1px solid var(--hairline);display:flex;justify-content:space-between;align-items:center;font-size:12px;color:var(--muted);">
+            <span>🌤️ Live Sky · ${escHtml(skyLocation.label)}${skyLocation.source === 'gps' ? '' : ' (default)'}</span>
+            <span class="badge blue">Auto · ${escHtml(solarNow.label)}</span>
+          </div>
+        </div>
+
+        <div class="section-title"><span>Children Profiles</span><span class="badge blue">${getKidIds().length} active</span></div>
+        <div class="card">
+          <div style="display:flex;flex-direction:column;gap:8px;margin-bottom:10px;">
+            ${getKidIds().map(id => {
+              const k = state.kids[id];
+              return `
+                <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 10px;border-radius:12px;background:var(--surface-2);border:1px solid var(--border);">
+                  <div style="display:flex;align-items:center;gap:10px;min-width:0;">
+                    ${renderKidAvatar(k, 32)}
+                    <div style="min-width:0;">
+                      <div style="font-size:14px;font-weight:700;color:var(--text);">${escHtml(k.name)}</div>
+                      <div style="font-size:11px;color:var(--muted);">Balance: <span class="mono-num">${xpToGBP(getTotalXp(id))}</span>${(() => {
+                        const dob = loadLocalDobs()[id];
+                        const age = getAgeFromDob(dob);
+                        const bday = isBirthdayToday(dob);
+                        if (bday) return ' · Birthday today';
+                        return age !== null ? ` · Age ${age}` : '';
+                      })()}</div>
+                    </div>
+                  </div>
+                  <div style="display:flex;gap:6px;"><button type="button" class="btn btn-sm" onclick="window._act('openEditChildModal','${id}')">Edit</button><button type="button" class="btn btn-sm btn-red" onclick="window._act('deleteChildProfile','${id}')">Remove</button></div>
+                </div>
+              `;
+            }).join('')}
+          </div>
+          <button type="button" class="btn btn-primary btn-block" onclick="window._act('openAddChildModal')">+ Add Child</button>
+        </div>
+
+        <div class="section-title"><span>Weekly Budget &amp; Standards Pay Gate</span></div>
+        <div class="card">
+          <div class="row-2">
+            <div class="field">
+              <label>Weekly Budget / Child (£)</label>
+              <input type="number" step="1" min="1" class="mono-num" value="${(getWeeklyBudgetXp() / 100).toFixed(0)}" onchange="window._act('updateWeeklyBudget',this.value)">
+            </div>
+            <div class="field">
+              <label>Days Needed to Unlock Pay</label>
+              <select onchange="window._act('updateUnlockDays',this.value)">
+                ${[3, 4, 5, 6, 7].map(d => `<option value="${d}" ${getStandardsUnlockDays() === d ? 'selected' : ''}>${d} of 7 days</option>`).join('')}
+              </select>
+            </div>
+          </div>
+          <div class="field">
+            <label>Payout Schedule</label>
+            <select onchange="window._act('updatePayoutSchedule',this.value)">
+              <option value="weekly_friday" ${(state.payoutSchedule || 'weekly_friday') === 'weekly_friday' ? 'selected' : ''}>Weekly · Friday</option>
+              <option value="weekly_sunday" ${state.payoutSchedule === 'weekly_sunday' ? 'selected' : ''}>Weekly · Sunday</option>
+              <option value="monthly" ${state.payoutSchedule === 'monthly' ? 'selected' : ''}>Monthly</option>
+              <option value="flexible" ${state.payoutSchedule === 'flexible' ? 'selected' : ''}>Flexible / On-Demand</option>
+            </select>
+          </div>
+          <div style="font-size:12px;color:var(--muted);margin-bottom:8px;">
+            Daily standards are unpaid expectations. Once a child hits <strong class="mono-num">${getStandardsUnlockDays()}/7 days</strong>, their earned job money unlocks for payday—capped at <strong class="mono-num">${xpToGBP(getWeeklyBudgetXp())}</strong> per child per week.
+          </div>
+          <button class="btn btn-sm btn-primary btn-block" onclick="window._act('scaleJobsToBudget')">Auto-Scale All 19 Job Prices to ${xpToGBP(getWeeklyBudgetXp())}</button>
+        </div>
+
+        <div class="section-title"><span>Manual Balance Adjustment</span></div>
+        <div class="card">
+          <div class="row-2">
+            <div class="field">
+              <label>Child</label>
+              <select id="adjKid">
+                ${getKidIds().map(id => `<option value="${id}">${escHtml(state.kids[id].name)} (${xpToGBP(getTotalXp(id))})</option>`).join('')}
+              </select>
+            </div>
+            <div class="field">
+              <label>Amount (£, + or -)</label>
+              <input type="number" step="0.25" id="adjGbp" value="0.50" class="mono-num">
+            </div>
+          </div>
+          <div class="field">
+            <label>Reason</label>
+            <input type="text" id="adjReason" placeholder="e.g. Extra help bringing shopping in">
+          </div>
+          <button class="btn btn-primary btn-block" onclick="window._act('applyManualGbp')">Apply £ Adjustment</button>
+        </div>
+
+        <div class="section-title"><span>Behaviour Presets</span></div>
+        <div class="card">
+          ${(state.behaviorPresets || []).map(p => {
+            const pctVal = Math.round((Math.abs(p.xp) / 250) * 5);
+            const tag = p.xp > 0 ? `+${xpToGBP(p.xp)} (${Math.max(5, pctVal)}% bonus)` : `-${xpToGBP(Math.abs(p.xp))}`;
+            return `
+              <div class="behav-preset-row">
+                <div class="behav-preset-meta">
+                  <div class="behav-preset-name">${escHtml(p.label)}</div>
+                  <div class="behav-preset-sub">
+                    <span class="badge mono-num ${p.xp > 0 ? 'green' : 'red'}">${tag}</span>
+                  </div>
+                </div>
+                <button class="btn btn-sm btn-red" onclick="window._act('deleteBehavPreset','${p.id}')">Remove</button>
+              </div>
+            `;
+          }).join('')}
+          <div style="margin-top:10px;">
+            <div class="row-2">
+              <div class="field">
+                <label>Icon</label>
+                <input type="text" id="newBpIcon" value="⭐" maxlength="4">
+              </div>
+              <div class="field">
+                <label>XP (+ or -)</label>
+                <input type="number" step="5" id="newBpXp" value="25" class="mono-num">
+              </div>
+            </div>
+            <div class="field">
+              <label>Preset Label</label>
+              <input type="text" id="newBpLabel" placeholder="e.g. Tidied living room unasked">
+            </div>
+            <button class="btn btn-primary btn-block" onclick="window._act('addBehavPreset')">+ Add Behaviour Button</button>
+          </div>
+        </div>
+
+        <div class="section-title"><span>Cloudflare KV Sync</span></div>
+        <div class="card">
+          <div class="field">
+            <label>Worker URL</label>
+            <input type="url" id="syncWorkerUrl" value="${escHtml(syncConfig.workerUrl)}" placeholder="${DEFAULT_WORKER_URL}" oninput="window._act('updateSyncUrl', this.value)">
+          </div>
+          <div class="field">
+            <label>FAMILY_SECRET</label>
+            <input type="password" id="syncFamilySecret" value="${escHtml(syncConfig.familySecret)}" placeholder="Enter your FAMILY_SECRET passphrase" oninput="window._act('updateSyncSecret', this.value)">
+          </div>

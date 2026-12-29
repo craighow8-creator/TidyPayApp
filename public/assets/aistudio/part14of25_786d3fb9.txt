@@ -1,0 +1,261 @@
+      const pBonus = rawTotal > 0 ? Math.max(0, 100 - pStd - pChore) : 0;
+
+      // Build unified ledger
+      const txList = [];
+      if (stdXp > 0) {
+        txList.push({
+          title: 'Weekly Standards Met',
+          sub: `${cycleInfo.daysCompleted}/7 days base standards`,
+          date: todayStr,
+          amount: stdXp / 100,
+          incoming: true
+        });
+      }
+      approvedJobs.forEach(c => {
+        txList.push({
+          title: `Job: ${c.jobTitle}`,
+          sub: c.quality === 'excellent' ? 'Approved · Quality Bonus (+25%)' : 'Approved by Parent',
+          date: c.dateStr || todayStr,
+          amount: (Number(c.xp) || 0) / 100,
+          incoming: true
+        });
+      });
+      myPayouts.forEach(p => {
+        txList.push({
+          title: 'Weekly Cash Payout',
+          sub: 'Paid out to cash',
+          date: p.dateStr || '',
+          amount: Number(p.amount) || 0,
+          incoming: false
+        });
+      });
+      legacyCash.forEach(co => {
+        txList.push({
+          title: co.label ? `Request: ${co.label}` : 'Cashout Request',
+          sub: 'Pending payout (anytime request)',
+          date: co.createdAt || '',
+          amount: Number(co.cashAmount) || 0,
+          incoming: false
+        });
+      });
+
+      const filteredTx = txList.filter(tx => {
+        if (wf === 'week') return !tx.date || tx.date >= getTodayStr(-7);
+        if (wf === 'month') return !tx.date || tx.date.slice(0, 7) === todayStr.slice(0, 7);
+        return true;
+      });
+
+      html += `
+        <div class="card">
+          <div style="display:flex;align-items:baseline;justify-content:space-between;gap:10px;padding-bottom:10px;margin-bottom:10px;border-bottom:1px solid var(--hairline);">
+            <div style="font-size:28px;font-weight:700;line-height:1.05;letter-spacing:-0.03em;color:var(--text);">${xpToGBP(totalWalletXp)}</div>
+            <div style="font-size:12px;font-weight:600;color:var(--muted);">Available Balance</div>
+          </div>
+          <div class="tp-wallet-split">
+            <div class="tp-split-col">
+              <div class="tp-split-lbl"><span class="tp-dot green"></span>Confirmed Balance</div>
+              <div class="tp-split-val mono-num">${xpToGBP(totalXp)}</div>
+              <div class="tp-split-sub">${payday.isToday ? 'Payday today' : `Payday ${payday.label}`}</div>
+            </div>
+            <div class="tp-split-col" style="border-left:1px solid var(--hairline);padding-left:12px;">
+              <div class="tp-split-lbl"><span class="tp-dot amber"></span>Pending Approval</div>
+              <div class="tp-split-val mono-num">${xpToGBP(pendingXp)}</div>
+              <div class="tp-split-sub">${myPendingClaims.length} job${myPendingClaims.length === 1 ? '' : 's'} waiting</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div style="font-size:14px;font-weight:700;color:var(--text);">Financial Breakdown</div>
+          <div class="tp-stack-bar">
+            <div class="tp-stack-seg" style="width:${pStd}%;background:var(--primary);"></div>
+            <div class="tp-stack-seg" style="width:${pChore}%;background:var(--green);"></div>
+            <div class="tp-stack-seg" style="width:${pBonus}%;background:var(--amber);"></div>
+          </div>
+          <div class="tp-stack-legend">
+            <div class="tp-stack-leg-item">
+              <span class="tp-stack-leg-lbl"><span class="tp-dot blue"></span>Standards</span>
+              <span class="tp-stack-leg-val mono-num">${xpToGBP(stdXp)} (${pStd}%)</span>
+            </div>
+            <div class="tp-stack-leg-item">
+              <span class="tp-stack-leg-lbl"><span class="tp-dot green"></span>Chores</span>
+              <span class="tp-stack-leg-val mono-num">${xpToGBP(choreXp)} (${pChore}%)</span>
+            </div>
+            <div class="tp-stack-leg-item">
+              <span class="tp-stack-leg-lbl"><span class="tp-dot amber"></span>Bonus Jobs</span>
+              <span class="tp-stack-leg-val mono-num">${xpToGBP(bonusXp)} (${pBonus}%)</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="tp-seg-control">
+          <button type="button" class="tp-seg-btn ${wf === 'week' ? 'active' : ''}" onclick="window._act('setWalletFilter','week')">This Week</button>
+          <button type="button" class="tp-seg-btn ${wf === 'month' ? 'active' : ''}" onclick="window._act('setWalletFilter','month')">This Month</button>
+          <button type="button" class="tp-seg-btn ${wf === 'all' ? 'active' : ''}" onclick="window._act('setWalletFilter','all')">All Time</button>
+        </div>
+
+        <div class="card">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
+            <strong style="font-size:14px;">Recent Transactions</strong>
+            <span style="font-size:12px;color:var(--muted);">${filteredTx.length} item${filteredTx.length === 1 ? '' : 's'}</span>
+          </div>
+          ${filteredTx.length ? filteredTx.map(tx => `
+            <div class="tp-tx-row">
+              <div style="min-width:0;">
+                <div class="tp-tx-title">${escHtml(tx.title)}</div>
+                <div class="tp-tx-sub">${escHtml(tx.sub)}${tx.date ? ` · ${escHtml(tx.date)}` : ''}</div>
+              </div>
+              <div class="tp-tx-amt mono-num ${tx.incoming ? 'in' : 'out'}">${tx.incoming ? '+' : '-'}${formatGBP(tx.amount)}</div>
+            </div>
+          `).join('') : `<div style="font-size:12px;color:var(--muted);padding:8px 0;">No transactions recorded for this period yet.</div>`}
+        </div>
+
+        ${(() => {
+          const gate = getStandardsGateStatus(activeKid.id, cycleKey);
+          const maxGbp = (totalXp / 100).toFixed(2);
+          return `
+            <div class="section-title">
+              <span>Request Cashout or Voucher</span>
+              <span class="badge ${gate.unlocked ? 'green' : 'amber'}">${gate.unlocked ? 'Unlocked' : `${gate.daysCompleted}/${gate.required} days`}</span>
+            </div>
+            <div class="card">
+              <div style="font-size:12px;color:var(--muted);margin-bottom:8px;">
+                ${gate.unlocked
+                  ? `Standards gate met (${gate.daysCompleted}/${gate.required} days). Max available: <strong class="mono-num">£${maxGbp}</strong>.`
+                  : `Locked until you hit <strong>${gate.required}/7 days</strong> of Daily Standards (${gate.daysCompleted}/${gate.required} done).`
+                }
+              </div>
+              <div class="tp-seg-control" style="grid-template-columns:1fr 1fr;margin-bottom:10px;">
+                <button type="button" class="tp-seg-btn ${ui.customCashType === 'cash' ? 'active' : ''}" onclick="window._act('setCustomCashType','cash')">💷 Cash Request</button>
+                <button type="button" class="tp-seg-btn ${ui.customCashType === 'voucher' ? 'active' : ''}" onclick="window._act('setCustomCashType','voucher')">🎟️ Gift / Voucher</button>
+              </div>
+              ${ui.customCashType === 'voucher' ? `
+                <div class="tp-voucher-grid">
+                  ${[
+                    { name: 'PlayStation', ico: '🎮' },
+                    { name: 'Roblox', ico: '🧱' },
+                    { name: 'Amazon', ico: '📦' },
+                    { name: 'Xbox', ico: '🟢' },
+                    { name: 'Cinema', ico: '🎬' },
+                    { name: 'Other', ico: '✨' }
+                  ].map(v => `
+                    <button type="button" class="tp-voucher-btn ${ui.customVoucher === v.name ? 'active' : ''}" onclick="window._act('pickCustomVoucher','${v.name}')">
+                      <span class="ico">${v.ico}</span>
+                      <span>${v.name}</span>
+                    </button>
+                  `).join('')}
+                </div>
+                ${ui.customVoucher === 'Other' ? `
+                  <div class="field">
+                    <input type="text" placeholder="What gift or voucher? (e.g. Nike, Book, Smyths)" value="${escHtml(ui.customVoucherOther || '')}" oninput="window._act('typeCustomVoucherOther', this.value)">
+                  </div>
+                ` : ''}
+              ` : ''}
+              <div class="row-2" style="align-items:end;">
+                <div class="field" style="margin-bottom:0;">
+                  <label>Amount (£, max £${maxGbp})</label>
+                  <input type="number" step="0.50" min="0.50" max="${maxGbp}" class="mono-num" value="${escHtml(ui.customCashAmount || '')}" placeholder="e.g. 7.50" oninput="window._act('typeCustomCashAmount', this.value)">
+                </div>
+                <button class="btn btn-primary" style="height:40px;" ${isEditable && gate.unlocked && totalXp > 0 ? '' : 'disabled'} onclick="window._act('submitCustomCashout')">
+                  ${!isEditable ? 'Read-Only' : (!gate.unlocked ? 'Gate Locked' : 'Submit Request')}
+                </button>
+              </div>
+            </div>
+          `;
+        })()}
+
+        ${(() => {
+          const goal = activeKid.savingsGoal || null;
+          const savedXp = Math.max(0, Number(activeKid.savedGoalXp) || 0);
+          const goalTargetXp = goal ? Math.max(100, Number(goal.targetXp) || 2500) : 2500;
+          const goalPct = goal ? Math.min(100, Math.round((savedXp / goalTargetXp) * 100)) : 0;
+          return `
+            <div class="section-title" style="margin-top:14px;">
+              <span>Savings Vault</span>
+              <span class="badge blue">${goal ? `${goalPct}%` : 'Bank Pot'}</span>
+            </div>
+            <div class="card">
+              ${goal ? `
+                <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
+                  <div>
+                    <div style="font-size:14px;font-weight:700;color:var(--text);">🏦 ${escHtml(goal.name)}</div>
+                    <div style="font-size:12px;color:var(--muted);"><strong class="mono-num">${xpToGBP(savedXp)}</strong> locked of <span class="mono-num">${xpToGBP(goalTargetXp)}</span> target</div>
+                  </div>
+                  ${isEditable ? `<button class="btn btn-sm" onclick="window._act('clearSavingsGoal')">Edit</button>` : ''}
+                </div>
+                <div class="tp-goal-bar">
+                  <div class="tp-goal-fill" style="width:${goalPct}%;"></div>
+                </div>
+                <div style="font-size:12px;color:var(--muted);margin-bottom:8px;">
+                  Money moved here is locked away from cashout requests, but you can move it back to your spendable balance anytime.
+                </div>
+                ${isEditable ? `
+                  <div class="row-2">
+                    <button class="btn btn-sm btn-primary" ${totalXp >= 100 ? '' : 'disabled'} onclick="window._act('moveToGoalVault', 100)">+ Lock £1.00</button>
+                    <button class="btn btn-sm" ${savedXp >= 100 ? '' : 'disabled'} onclick="window._act('withdrawFromGoalVault', 100)">↩ Move £1.00 Back</button>
+                  </div>
+                ` : ''}
+              ` : `
+                <div style="font-size:12px;color:var(--muted);margin-bottom:8px;">
+                  Treat this like a bank pot: lock money toward a target, or withdraw it back into your spendable balance later.
+                </div>
+                <div class="row-2" style="margin-bottom:8px;">
+                  <div class="field" style="margin-bottom:0;">
+                    <label>Goal Name</label>
+                    <input type="text" placeholder="e.g. New game" value="${escHtml(ui.goalName || '')}" oninput="window._act('typeGoalName', this.value)">
+                  </div>
+                  <div class="field" style="margin-bottom:0;">
+                    <label>Target (£)</label>
+                    <input type="number" step="1" min="1" class="mono-num" placeholder="25" value="${escHtml(ui.goalTarget || '25')}" oninput="window._act('typeGoalTarget', this.value)">
+                  </div>
+                </div>
+                <button class="btn btn-primary btn-block" ${isEditable ? '' : 'disabled'} onclick="window._act('saveSavingsGoal')">Open Savings Vault</button>
+              `}
+            </div>
+          `;
+        })()}
+      `;
+    }
+
+    html += `
+        </div>
+      </div>
+      <nav class="bottom-nav">
+        <div class="bottom-nav-inner">
+          <button class="nav-btn ${(ui.kidTab === 'home' || ui.kidTab === 'routine') ? 'active' : ''}" onclick="window._act('setKidTab','home')">
+            <span class="nav-icon"><svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"><path d="M3 10.5L12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1v-9.5z"/></svg></span>
+            <span>Home</span>
+          </button>
+          <button class="nav-btn ${ui.kidTab === 'jobs' ? 'active' : ''}" onclick="window._act('setKidTab','jobs')">
+            <span class="nav-icon"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M18 7c0-2.2-1.8-4-4-4a4 4 0 0 0-4 4v10a4 4 0 0 1-1 3H18"/><line x1="6" y1="13" x2="15" y2="13"/></svg></span>
+            <span>Earn Money</span>
+          </button>
+          <button class="nav-btn ${ui.kidTab === 'shop' ? 'active' : ''}" onclick="window._act('setKidTab','shop')">
+            <span class="nav-icon"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M20 7H4a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2Z"/><path d="M16 14h2"/><path d="M4 7V5a2 2 0 0 1 2-2h11"/></svg></span>
+            <span>My Wallet</span>
+          </button>
+        </div>
+      </nav>
+    `;
+
+    if (ui.historyOpen) {
+      html += renderWeekHistorySheet(activeKid.id, now, todayStr);
+    }
+
+    if (ui.earningsOpen) {
+      html += renderEarningsBreakdownSheet(activeKid.id, now, cycleKey, payday);
+    }
+
+    if (ui.adminOpen) {
+      html += renderFullScreenAdmin(now, todayStr, cycleKey, fridayPayday, submittedSpotsCount, appealedIssuesCount, pendingClaimsCount, pendingCashoutsCount);
+    }
+
+    if (ui.issueModalOpen) {
+      const issuePresets = ['Mess / Rule Issue', 'Missed Routine Task', 'Room Untidy', 'Screen / Bedtime Rule'];
+      html += `
+        <div class="modal-backdrop" onclick="window._act('closeIssueModal')">
+          <div class="modal-box" onclick="event.stopPropagation()">
+            <h3>Log Issue / Spot Check</h3>
+            <p style="font-size:12px;color:var(--muted);margin:0 0 10px;">Record an issue with photo proof and an optional XP deduction from their earnings. Kids can tap Fixed It &amp; Appeal.</p>
+            <div class="field">
+              <label>1. Which child?</label>

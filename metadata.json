@@ -1,0 +1,6 @@
+{
+  "name": "TidyPay",
+  "description": "A family chore tracker, pocket money dashboard, and reward shop where children earn allowances for completing daily standards and extra jobs.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

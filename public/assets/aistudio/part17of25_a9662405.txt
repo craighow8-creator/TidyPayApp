@@ -1,0 +1,239 @@
+              <span style="font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:0.04em;color:var(--muted);">Earned This Week</span>
+              <span class="earn-pill-live">● ${payday.isToday ? 'Payday today' : `Paid Friday (${payday.label})`}</span>
+            </div>
+            <div class="earn-big-num mono-num">${xpToGBP(totalXp)}</div>
+            <div style="font-size:12px;color:var(--muted);font-weight:700;">
+              ${xpToGBP(stdXp)} standards + ${xpToGBP(jobXp)} extra jobs
+            </div>
+
+            <div class="history-week-stats">
+              <div class="history-stat"><div class="lbl">Standards</div><div class="val mono-num">${xpToGBP(stdXp)}</div></div>
+              <div class="history-stat"><div class="lbl">Extra Jobs</div><div class="val mono-num">${xpToGBP(jobXp)}</div></div>
+              <div class="history-stat"><div class="lbl">Pending</div><div class="val mono-num">${pendingClaims.length} job${pendingClaims.length === 1 ? '' : 's'}</div></div>
+            </div>
+
+            <svg class="earn-wave-bg" viewBox="0 0 420 54" preserveAspectRatio="none">
+              <path d="M0,28 C70,8 140,48 210,28 C280,8 350,48 420,28 L420,54 L0,54 Z" fill="var(--accent)"/>
+            </svg>
+          </div>
+
+          <div class="earn-filter-bar">
+            <button type="button" class="earn-filter-btn ${filter === 'all' ? 'active' : ''}" onclick="window._act('setEarnFilter','all')">All (${jobEntries.length + stdEntries.length})</button>
+            <button type="button" class="earn-filter-btn ${filter === 'standards' ? 'active' : ''}" onclick="window._act('setEarnFilter','standards')">Standards (${stdEntries.length})</button>
+            <button type="button" class="earn-filter-btn ${filter === 'jobs' ? 'active' : ''}" onclick="window._act('setEarnFilter','jobs')">Jobs (${jobEntries.length})</button>
+          </div>
+
+          <div class="card">
+            ${combined.length ? combined.map(item => `
+              <div class="earn-item-row">
+                <div style="display:flex;align-items:center;gap:9px;min-width:0;">
+                  <span style="font-size:18px;">${item.icon}</span>
+                  <div style="min-width:0;">
+                    <div style="font-weight:700;font-size:14px;">${escHtml(item.title)}</div>
+                    <div style="font-size:12px;color:var(--muted);">${escHtml(item.sub)}</div>
+                  </div>
+                </div>
+                <div style="text-align:right;flex-shrink:0;">
+                  <div class="mono-num" style="font-weight:700;color:#0F766E;">+${xpToGBP(item.xp)}</div>
+                  
+                </div>
+              </div>
+            `).join('') : `<div style="font-size:12px;color:var(--muted);">No earned items in this filter yet. Tap <strong>⚡ Go to Earn Money Jobs</strong> below to pick up extra jobs!</div>`}
+          </div>
+
+          <button type="button" class="btn btn-primary btn-block" onclick="window._act('goToEarnJobs')">⚡ Go to Earn Money Jobs</button>
+          </div>
+        </div>
+      </div>
+    `;
+  }
+
+  function renderChildAuditModal(now, todayStr, cycleKey) {
+    const kidId = ui.auditKidId;
+    if (!kidId || !state.kids[kidId]) return '';
+    const kid = state.kids[kidId];
+    const isConnie = kidId === 'connie';
+    const longStats = getKidLongitudinalStats(kidId);
+    const auditDateStr = ui.auditDateStr && longStats.days.some(d => d.dateStr === ui.auditDateStr) ? ui.auditDateStr : todayStr;
+    const [auditY, auditM, auditD] = auditDateStr.split('-').map(Number);
+    const auditDate = new Date(auditY, auditM - 1, auditD);
+    const tasks = getTasksForKidAndDate(kidId, auditDate);
+    const rec = (state.dailyProgress[auditDateStr] && state.dailyProgress[auditDateStr][kidId]) || { completedIds: [], excused: false, forfeited: false, taskProofs: {}, taskAudit: {} };
+    const doneCount = rec.excused ? tasks.length : tasks.filter(t => (rec.completedIds || []).includes(t.id)).length;
+    const cycle = getCycleEarnings(kidId, cycleKey);
+    const activeToday = kid.lastActiveDate === todayStr;
+
+    return `
+      <div class="child-audit-sheet ${isConnie ? 'connie-theme' : ''}">
+        <div class="child-audit-inner">
+          <div class="admin-header">
+            <div class="admin-title-stack">
+              <div class="admin-title-row">
+                <button class="btn btn-sm" onclick="window._act('closeChildAudit')">← Back</button>
+                <h2 style="margin:0;">${escHtml(kid.name)} · Audit</h2>
+              </div>
+            </div>
+            <button class="btn btn-sm ${isConnie ? 'btn-green' : 'btn-primary'}" onclick="window._act('openProfilePhotoPicker','${kidId}')">
+              📷 Photo
+            </button>
+          </div>
+
+          <div class="audit-hero-card">
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;">
+              <div style="display:flex;align-items:center;gap:12px;">
+                <div class="avatar-glow-ring ${isConnie ? 'connie-ring' : 'active-focus'}">
+                  ${renderKidAvatar(kid, 52)}
+                </div>
+                <div>
+                  <div style="font-size:18px;font-weight:700;letter-spacing:-0.02em;">${escHtml(kid.name)}</div>
+                  <div style="font-size:12px;color:var(--muted);display:flex;align-items:center;gap:6px;margin-top:2px;">
+                    <span class="pulse-dot ${activeToday ? 'active' : 'idle'}"></span>
+                    <span>${activeToday ? formatTimeAgo(kid.lastActiveAt) : 'No app activity today'}</span>
+                  </div>
+                </div>
+              </div>
+              <span class="badge ${rec.forfeited ? 'red' : (doneCount === tasks.length ? 'green' : 'blue')}">
+                ${rec.forfeited ? 'Forfeited' : (rec.excused ? 'Excused Day' : `${doneCount}/${tasks.length} Today`)}
+              </span>
+            </div>
+
+            <div class="audit-kpis">
+              <div class="audit-kpi">
+                <div class="audit-kpi-lbl">Owed Friday</div>
+                <div class="audit-kpi-val mono-num" style="color:#38bdf8;">${xpToGBP(getTotalXp(kidId))}</div>
+              </div>
+              <div class="audit-kpi">
+                <div class="audit-kpi-lbl">Best Week</div>
+                <div class="audit-kpi-val mono-num" style="color:#92400E;">${getPersonalBestXp(kidId) > 0 ? xpToGBP(getPersonalBestXp(kidId)) : '—'}</div>
+              </div>
+              <div class="audit-kpi">
+                <div class="audit-kpi-lbl">7-Day Streak</div>
+                <div class="audit-kpi-val mono-num" style="color:#0F766E;">${longStats.currentStreak}d 🔥</div>
+              </div>
+            </div>
+          </div>
+
+          <div class="sparkline-card">
+            <div style="display:flex;justify-content:space-between;align-items:center;">
+              <strong style="font-size:14px;">📈 7-Day Consistency</strong>
+              <span class="badge blue">${longStats.earnedCount}/7 days unlocked</span>
+            </div>
+            <div class="spark-bars">
+              ${longStats.days.map(d => `
+                <button type="button" class="spark-col ${auditDateStr === d.dateStr ? 'selected' : ''}" title="View ${d.dateStr}" aria-pressed="${auditDateStr === d.dateStr}" onclick="window._act('selectAuditDay','${d.dateStr}')">
+                  <div class="spark-bar-track" title="${d.dateStr}: ${d.pct}%">
+                    <div class="spark-bar-fill ${d.forfeited ? 'forfeited' : (d.earned ? 'full' : '')}" style="height:${Math.max(8, d.pct)}%;"></div>
+                  </div>
+                  <span class="spark-lbl ${d.isToday ? 'today' : ''}">${d.shortDay}</span>
+                </button>
+              `).join('')}
+            </div>
+          </div>
+
+          <div class="behav-kid-bar" style="margin-bottom:13px;">
+            <button class="behav-kid-btn ${ui.auditTab === 'routine' ? 'active' : ''}" onclick="window._act('setAuditTab','routine')">
+              📋 Standards (${doneCount}/${tasks.length})
+            </button>
+            <button class="behav-kid-btn ${ui.auditTab === 'bonus' ? 'active' : ''}" onclick="window._act('setAuditTab','bonus')">
+              ⚡ Job Overrides
+            </button>
+          </div>
+
+          ${ui.auditTab === 'routine' ? `
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:9px;">
+              <span style="font-size:12px;color:var(--muted);">${auditDateStr === todayStr ? 'Today' : `Editing ${formatDateNice(auditDate)}`} · Verify, flag or override</span>
+              <button class="btn btn-sm ${rec.excused ? 'btn-amber' : ''}" onclick="window._act('toggleExcuse','${kidId}')">
+                ${rec.excused ? 'Undo Excuse' : '🩺 Sick Day'}
+              </button>
+            </div>
+            ${tasks.map(t => {
+              const isDone = rec.excused || rec.completedIds.includes(t.id);
+              const auditInfo = (rec.taskAudit && rec.taskAudit[t.id]) || null;
+              const proofSrc = (rec.taskProofs && rec.taskProofs[t.id]) || '';
+              const proofTime = (rec.taskProofTimes && rec.taskProofTimes[t.id]) || '';
+              const isFlagged = auditInfo && auditInfo.status === 'flagged';
+              const isVerified = isDone || (auditInfo && auditInfo.status === 'verified');
+              return `
+                <div class="audit-task-row ${isFlagged ? 'flagged' : (isVerified ? 'verified' : '')}">
+                  <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:10px;">
+                    <div style="display:flex;align-items:flex-start;gap:10px;min-width:0;flex:1;">
+                      <div class="glyph-box" style="width:36px;height:36px;font-size:18px;">${t.icon || '✅'}</div>
+                      <div style="min-width:0;flex:1;">
+                        <div style="font-size:14px;font-weight:700;color:var(--text);">${escHtml(t.title)}</div>
+                        <div style="display:flex;gap:5px;flex-wrap:wrap;margin-top:4px;">
+                          ${isFlagged
+                            ? `<span class="badge red">Flagged</span>`
+                            : (isVerified ? `<span class="badge green">✓ Verified</span>` : `<span class="badge">Pending</span>`)
+                          }
+                          ${t.sharedTeam ? `<span class="badge purple">🤝 Team</span>` : ''}
+                          ${proofSrc ? `<span class="badge amber">📷 Proof ${proofTime ? `· ${escHtml(proofTime)}` : ''}</span>` : ''}
+                        </div>
+                        ${isFlagged && auditInfo.note ? `
+                          <div style="font-size:12px;color:#BE123C;margin-top:5px;">Note sent: "${escHtml(auditInfo.note)}"</div>
+                        ` : ''}
+                      </div>
+                    </div>
+                    ${proofSrc ? `
+                      <img src="${proofSrc}" alt="Task proof" onclick="window._act('openAuditProof','${kidId}','${t.id}')" style="width:46px;height:46px;border-radius:11px;object-fit:cover;border:1.5px solid #fbbf24;cursor:pointer;flex-shrink:0;">
+                    ` : ''}
+                  </div>
+
+                  <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:10px;padding-top:9px;border-top:1px solid var(--hairline);">
+                    <button class="btn btn-sm ${isDone ? '' : 'btn-green'}" style="flex:1;" onclick="window._act('adminOverrideTask','${kidId}','${t.id}')">
+                      ${isDone ? '↩ Undo' : '✓ Verify'}
+                    </button>
+                    <button class="btn btn-sm btn-red" onclick="window._act('openFlagTaskModal','${kidId}','${t.id}')">
+                      Flag
+                    </button>
+                    <label class="btn btn-sm" style="cursor:pointer;">
+                      📷 ${proofSrc ? 'Replace' : 'Proof'}
+                      <input type="file" accept="image/*" capture="environment" style="display:none;" onchange="window._handleTaskProofPhoto('${kidId}','${t.id}',this)">
+                    </label>
+                  </div>
+                </div>
+              `;
+            }).join('')}
+          ` : `
+            <div style="font-size:12px;color:var(--muted);margin-bottom:9px;">
+              Instant completion or reversal for ${escHtml(kid.name)}'s bonus jobs today.
+            </div>
+            ${state.bonusJobs.filter(j => j.active).map(j => {
+              const doneToday = state.claims.some(c => c.jobId === j.id && c.kidId === kidId && c.status === 'approved' && c.dateStr === todayStr);
+              return `
+                <div class="audit-task-row ${doneToday ? 'verified' : ''}" style="display:flex;justify-content:space-between;align-items:center;gap:10px;">
+                  <div style="min-width:0;flex:1;">
+                    <div style="font-size:14px;font-weight:700;">${j.icon || '⚡'} ${escHtml(j.title)}</div>
+                    <div style="font-size:12px;color:var(--muted);margin-top:2px;">+${xpToGBP(j.xp)}</div>
+                  </div>
+                  <button class="btn btn-sm ${doneToday ? 'btn-amber' : 'btn-green'}" onclick="window._act('adminOverrideJob','${kidId}','${j.id}')">
+                    ${doneToday ? '↩ Reverse' : `✓ Credit +${xpToGBP(j.xp)}`}
+                  </button>
+                </div>
+              `;
+            }).join('')}
+          `}
+        </div>
+      </div>
+
+      ${ui.flagTaskModal ? `
+        <div class="modal-backdrop" onclick="window._act('closeFlagTaskModal')">
+          <div class="modal-box" onclick="event.stopPropagation()">
+            <h3>Flag Task &amp; Explain What to Fix</h3>
+            <p style="font-size:12px;color:var(--muted);margin:0 0 10px;">Unchecks this task and sends a clear explanation straight to ${escHtml(kid.name)}'s screen.</p>
+            <div class="reason-chips">
+              ${[
+                'Not done properly — please redo',
+                'Missed details — check the steps',
+                'Clothes or rubbish still left out'
+              ].map(preset => `
+                <button class="chip ${ui.flagTaskNote === preset ? 'selected' : ''}" onclick="window._act('pickFlagTaskNote','${preset.replace(/'/g, "\'")}')">${preset}</button>
+              `).join('')}
+            </div>
+            <div class="field">
+              <label>Reason for flagging</label>
+              <input type="text" value="${escHtml(ui.flagTaskNote)}" oninput="window._act('typeFlagTaskNote', this.value)">
+            </div>
+            <div class="field">
+              <label>What needs fixing <span style="font-weight:400;color:var(--muted);">(optional custom explanation)</span></label>
+              <textarea rows="2" placeholder="e.g. Empty the bin and wipe under the microwave..." oninput="window._act('typeFlagTaskFixWhat', this.value)">${escHtml(ui.flagTaskFixWhat || '')}</textarea>
+            </div>

@@ -1,0 +1,26 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <!-- Soft lavender clipboard card fill -->
+    <path
+        android:fillColor="#D4CFFD"
+        android:pathData="M5.5,5.5C5.5,4.4 6.4,3.5 7.5,3.5H16.5C17.6,3.5 18.5,4.4 18.5,5.5V18.5C18.5,19.6 17.6,20.5 16.5,20.5H7.5C6.4,20.5 5.5,19.6 5.5,18.5V5.5Z" />
+    <!-- Crisp indigo frame -->
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#5B4FE9"
+        android:strokeWidth="1.9"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:pathData="M5.5,6C5.5,4.62 6.62,3.5 8,3.5H16C17.38,3.5 18.5,4.62 18.5,6V18C18.5,19.38 17.38,20.5 16,20.5H8C6.62,20.5 5.5,19.38 5.5,18V6Z" />
+    <!-- Crisp checkmark & task lines -->
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#5B4FE9"
+        android:strokeWidth="2.0"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:pathData="M8.8,10.3L10.4,11.9L13.2,8.8M8.8,15.5H15.2" />
+</vector>

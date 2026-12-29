@@ -1,0 +1,883 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global safety net: deny all reads and writes by default
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- GLOBAL PRIMITIVE HELPERS ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(uid) {
+      return isSignedIn() && request.auth.uid == uid;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isOptionalId(id) {
+      return id is string && (id.size() == 0 || (id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$')));
+    }
+
+    function isValidHighEntropyInviteToken(code) {
+      return code is string &&
+        code.size() >= 20 &&
+        code.size() <= 64 &&
+        code.matches('^[A-Za-z0-9_\\-]+$') &&
+        !(code.matches('^[0-9]+$'));
+    }
+
+    function isValidLegacyInviteCode(code) {
+      return code is string && code.matches('^[0-9]{6}$');
+    }
+
+    // Allows high-entropy tokens and pre-existing legacy 6-digit invites on get/redeem/delete;
+    // invite creation strictly requires isValidHighEntropyInviteToken(code).
+    function isValidInviteCode(code) {
+      return isValidHighEntropyInviteToken(code) || isValidLegacyInviteCode(code);
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidTs(ts) {
+      return ts is timestamp && ts <= request.time;
+    }
+
+    function isOptString(data, key, maxLen) {
+      return !(key in data) || (data[key] is string && data[key].size() <= maxLen);
+    }
+
+    function isOptInt(data, key, minVal, maxVal) {
+      return !(key in data) || (data[key] is int && data[key] >= minVal && data[key] <= maxVal);
+    }
+
+    function isOptBool(data, key) {
+      return !(key in data) || data[key] is bool;
+    }
+
+    function isOptStringList(data, key, maxSize) {
+      return !(key in data) || (
+        data[key] is list &&
+        data[key].size() <= maxSize &&
+        (data[key].size() == 0 || data[key][0] is string)
+      );
+    }
+
+    function memberPath(householdId, uid) {
+      return /databases/$(database)/documents/households/$(householdId)/members/$(uid);
+    }
+
+    function householdPath(householdId) {
+      return /databases/$(database)/documents/households/$(householdId);
+    }
+
+    function invitePath(code) {
+      return /databases/$(database)/documents/invites/$(code);
+    }
+
+    function isHouseholdMember(householdId) {
+      return isSignedIn() && exists(memberPath(householdId, request.auth.uid));
+    }
+
+    function isHouseholdParent(householdId) {
+      return isSignedIn() &&
+        exists(memberPath(householdId, request.auth.uid)) &&
+        get(memberPath(householdId, request.auth.uid)).data.role == 'parent';
+    }
+
+    function isLinkedChild(householdId, childId) {
+      return isSignedIn() &&
+        exists(memberPath(householdId, request.auth.uid)) &&
+        get(memberPath(householdId, request.auth.uid)).data.role == 'child' &&
+        get(memberPath(householdId, request.auth.uid)).data.linkedChildId == childId;
+    }
+
+    function isHouseholdOwner(householdId) {
+      return isHouseholdParent(householdId) &&
+        exists(householdPath(householdId)) &&
+        get(householdPath(householdId)).data.ownerUid == request.auth.uid;
+    }
+
+    // --- VALIDATION BLUEPRINTS ---
+
+    function isValidUserLink(data) {
+      return data.keys().hasAll(['householdId', 'role', 'updatedAt']) &&
+        data.keys().hasOnly(['householdId', 'role', 'linkedChildId', 'displayName', 'updatedAt']) &&
+        isValidId(data.householdId) &&
+        data.role in ['parent', 'child'] &&
+        (!('linkedChildId' in data) || isOptionalId(data.linkedChildId)) &&
+        isOptString(data, 'displayName', 80) &&
+        isValidTs(data.updatedAt);
+    }
+
+    function isValidInvite(data) {
+      return data.keys().hasAll(['householdId', 'role', 'linkedChildId', 'createdByUid', 'redeemed', 'createdAt', 'expiresAt']) &&
+        data.keys().hasOnly(['householdId', 'householdName', 'role', 'linkedChildId', 'createdByUid', 'redeemed', 'redeemedByUid', 'createdAt', 'expiresAt', 'redeemedAt']) &&
+        isValidId(data.householdId) &&
+        isOptString(data, 'householdName', 60) &&
+        data.role in ['parent', 'child'] &&
+        isOptionalId(data.linkedChildId) &&
+        (data.role == 'parent' || data.linkedChildId.size() >= 1) &&
+        isValidId(data.createdByUid) &&
+        data.redeemed is bool &&
+        isOptString(data, 'redeemedByUid', 128) &&
+        isValidTs(data.createdAt) &&
+        data.expiresAt is timestamp &&
+        (!('redeemedAt' in data) || isValidTs(data.redeemedAt));
+    }
+
+    function isValidHousehold(data) {
+      return data.keys().hasAll(['familyName', 'ownerUid', 'currencySymbol', 'pointsPerPound', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly([
+          'familyName', 'ownerUid', 'currencySymbol', 'pointsPerPound',
+          'weeklyBudgetPence', 'standardsUnlockDays', 'payoutSchedule',
+          'lastDailyResetDate', 'lastWeeklyResetKey', 'lastInterestWeekKey',
+          'lastAllowanceWeekKey', 'lastAutoPaydayPeriodKey',
+          'schoolCalendarRegionId', 'customInsetDates',
+          'spendSplitPct', 'saveSplitPct', 'giveSplitPct',
+          'savingsInterestRateBps', 'parentMatchPercent',
+          'sharedGoalTitle', 'sharedGoalTargetPence', 'sharedGoalSavedPence',
+          'sharedGoalActive', 'sharedGoalResetEpochMs',
+          'allowanceEnabled', 'weeklyAllowancePence', 'allowanceRequiresStandards',
+          'streakBonusPence', 'completedPaydaysCount',
+          'autoPaydayEnabled', 'autoPaydayDayOfWeek', 'autoPaydayHour',
+          'createdAt', 'updatedAt', 'updatedAtEpochMs'
+        ]) &&
+        data.familyName is string && data.familyName.size() >= 1 && data.familyName.size() <= 60 &&
+        isValidId(data.ownerUid) &&
+        data.currencySymbol is string && data.currencySymbol.size() >= 1 && data.currencySymbol.size() <= 4 &&
+        data.pointsPerPound is int && data.pointsPerPound >= 1 && data.pointsPerPound <= 1000 &&
+        (!('weeklyBudgetPence' in data) || (data.weeklyBudgetPence is int && data.weeklyBudgetPence >= 100 && data.weeklyBudgetPence <= 1000000)) &&
+        (!('standardsUnlockDays' in data) || (data.standardsUnlockDays is int && data.standardsUnlockDays >= 1 && data.standardsUnlockDays <= 7)) &&
+        (!('payoutSchedule' in data) || data.payoutSchedule in ['WEEKLY_FRIDAY', 'WEEKLY_SUNDAY', 'MONTHLY', 'FLEXIBLE']) &&
+        (!('customInsetDates' in data) || (data.customInsetDates is list && data.customInsetDates.size() <= 40)) &&
+        (!('spendSplitPct' in data) || (data.spendSplitPct is int && data.spendSplitPct >= 0 && data.spendSplitPct <= 100)) &&
+        (!('saveSplitPct' in data) || (data.saveSplitPct is int && data.saveSplitPct >= 0 && data.saveSplitPct <= 100)) &&
+        (!('giveSplitPct' in data) || (data.giveSplitPct is int && data.giveSplitPct >= 0 && data.giveSplitPct <= 100)) &&
+        (!('sharedGoalTitle' in data) || (data.sharedGoalTitle is string && data.sharedGoalTitle.size() <= 80)) &&
+        (!('allowanceEnabled' in data) || data.allowanceEnabled is bool) &&
+        (!('autoPaydayEnabled' in data) || data.autoPaydayEnabled is bool) &&
+        isValidTs(data.createdAt) &&
+        isValidTs(data.updatedAt);
+    }
+
+    function isValidParentPrivate(data) {
+      return data.keys().hasAll(['updatedAt']) &&
+        data.keys().hasOnly(['pinHash', 'pinSalt', 'recoveryCodeHash', 'recoveryCodeSalt', 'updatedAt']) &&
+        isOptString(data, 'pinHash', 256) &&
+        isOptString(data, 'pinSalt', 256) &&
+        isOptString(data, 'recoveryCodeHash', 256) &&
+        isOptString(data, 'recoveryCodeSalt', 256) &&
+        isValidTs(data.updatedAt);
+    }
+
+    function isValidMember(data, uid) {
+      return data.keys().hasAll(['uid', 'role', 'linkedChildId', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['uid', 'role', 'linkedChildId', 'displayName', 'inviteCode', 'createdAt', 'updatedAt']) &&
+        data.uid == uid &&
+        data.role in ['parent', 'child'] &&
+        isOptionalId(data.linkedChildId) &&
+        (data.role == 'parent' || data.linkedChildId.size() >= 1) &&
+        isOptString(data, 'displayName', 80) &&
+        (!('inviteCode' in data) || data.inviteCode == '' || isValidInviteCode(data.inviteCode)) &&
+        isValidTs(data.createdAt) &&
+        isValidTs(data.updatedAt);
+    }
+
+    function isValidChild(data) {
+      return data.keys().hasAll(['name', 'avatarColorHex', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly([
+          'name', 'initial', 'avatarColorHex',
+          'balancePence', 'pointsBalance', 'weeklyEarnedPence',
+          'savedGoalPence', 'savingsGoalName', 'savingsGoalTargetPence',
+          'personalBestPence', 'currentStreakDays', 'excellentCount',
+          'excusedToday', 'weekCompletedDays', 'completedDateKeys',
+          'giveBalancePence', 'ageMode', 'totalInterestEarnedPence',
+          'totalDonatedPence', 'earnedBadgeIds',
+          'screenTimeBankMinutes', 'activeScreenSessionLabel',
+          'activeScreenSessionTotalSeconds', 'activeScreenSessionRemainingSeconds',
+          'activeScreenSessionStartedEpochMs',
+          'advanceOwedPence', 'advanceWeeklyRepayPence',
+          'allowancePaused', 'allowancePauseReason',
+          'sickFreezeUntilIsoDate', 'excusedDateKeys',
+          'groundedUntilEpochMs', 'groundedReason',
+          'groundedLockRewards', 'groundedLockScreenTime',
+          'customWeeklyAllowancePence',
+          'morningStartMinute', 'afterSchoolStartMinute', 'eveningStartMinute',
+          'auditBlockedDateKey', 'auditBlockedReason', 'auditBlockedItemId',
+          'createdAt', 'updatedAt', 'updatedAtEpochMs'
+        ]) &&
+        data.name is string && data.name.size() >= 1 && data.name.size() <= 40 &&
+        data.avatarColorHex is string && data.avatarColorHex.size() >= 4 && data.avatarColorHex.size() <= 9 &&
+        (!('balancePence' in data) || data.balancePence is int) &&
+        (!('pointsBalance' in data) || data.pointsBalance is int) &&
+        (!('savingsGoalName' in data) || (data.savingsGoalName is string && data.savingsGoalName.size() <= 60)) &&
+        (!('ageMode' in data) || data.ageMode in ['EXPLORER', 'EARNER', 'TEEN']) &&
+        (!('weekCompletedDays' in data) || (data.weekCompletedDays is list && data.weekCompletedDays.size() <= 14)) &&
+        (!('completedDateKeys' in data) || (data.completedDateKeys is list && data.completedDateKeys.size() <= 400)) &&
+        (!('earnedBadgeIds' in data) || (data.earnedBadgeIds is list && data.earnedBadgeIds.size() <= 100)) &&
+        (!('excusedDateKeys' in data) || (data.excusedDateKeys is list && data.excusedDateKeys.size() <= 400)) &&
+        isOptString(data, 'auditBlockedDateKey', 20) &&
+        isOptString(data, 'auditBlockedReason', 160) &&
+        isOptString(data, 'auditBlockedItemId', 128) &&
+        isValidTs(data.createdAt) &&
+        isValidTs(data.updatedAt);
+    }
+
+    function isValidStandard(data) {
+      return data.keys().hasAll(['childId', 'title', 'period', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly([
+          'childId', 'title', 'description', 'period', 'steps',
+          'schoolOnly', 'sharedTeam', 'inProgressToday', 'completedToday',
+          'verifiedByParent', 'flaggedNote', 'rewardPence', 'sortOrder',
+          'activeDaysMask', 'requiresPhotoProof',
+          'auditStatus', 'auditNote', 'auditBeforeCapturedAtMs', 'auditAfterCapturedAtMs',
+          'auditLoggedAtMs', 'auditDateKey', 'auditPrevCompleted',
+          'auditBeforeThumbId', 'auditAfterThumbId', 'progressDateKey',
+          'createdAt', 'updatedAt', 'updatedAtEpochMs'
+        ]) &&
+        isValidId(data.childId) &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 80 &&
+        isOptString(data, 'description', 300) &&
+        data.period in ['MORNING', 'AFTER_SCHOOL', 'EVENING'] &&
+        isOptStringList(data, 'steps', 20) &&
+        isOptBool(data, 'schoolOnly') &&
+        isOptBool(data, 'sharedTeam') &&
+        isOptBool(data, 'inProgressToday') &&
+        isOptBool(data, 'completedToday') &&
+        isOptBool(data, 'verifiedByParent') &&
+        isOptString(data, 'flaggedNote', 200) &&
+        isOptInt(data, 'rewardPence', 0, 100000) &&
+        isOptInt(data, 'sortOrder', 0, 10000) &&
+        isOptInt(data, 'activeDaysMask', 0, 127) &&
+        isOptBool(data, 'requiresPhotoProof') &&
+        (!('auditStatus' in data) || data.auditStatus in ['NONE', 'FAILED', 'OVERRIDDEN_VOID', 'OVERRIDDEN_APPROVED', 'OVERRIDDEN_BONUS']) &&
+        isOptString(data, 'auditNote', 240) &&
+        isOptInt(data, 'auditBeforeCapturedAtMs', 0, 9999999999999) &&
+        isOptInt(data, 'auditAfterCapturedAtMs', 0, 9999999999999) &&
+        isOptInt(data, 'auditLoggedAtMs', 0, 9999999999999) &&
+        isOptString(data, 'auditDateKey', 20) &&
+        isOptBool(data, 'auditPrevCompleted') &&
+        isOptString(data, 'auditBeforeThumbId', 128) &&
+        isOptString(data, 'auditAfterThumbId', 128) &&
+        isOptString(data, 'progressDateKey', 20) &&
+        isOptInt(data, 'updatedAtEpochMs', 0, 9999999999999) &&
+        isValidTs(data.createdAt) &&
+        isValidTs(data.updatedAt);
+    }
+
+    function isValidChore(data) {
+      return data.keys().hasAll(['title', 'status', 'rewardPence', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly([
+          'title', 'description', 'category', 'rewardPence', 'rewardPoints',
+          'rewardType', 'durationMins', 'capLabel', 'scheduleType',
+          'dueDateEpochMs', 'assignedChildId', 'claimedByChildId',
+          'status', 'steps', 'cooldownHours', 'cooldownUntilEpochMs',
+          'lastApprovedBy', 'rejectedReason', 'hasBeforePhoto', 'hasAfterPhoto',
+          'qualityBonusAwarded', 'timerStartedEpochMs', 'timerRemainingSeconds',
+          'rotationChildIds', 'rotationCursor', 'screenTimeMinutes',
+          'kidProposal', 'proposedByChildId', 'activeDaysMask', 'requiresPhotoProof',
+          'auditStatus', 'auditNote', 'auditBeforeCapturedAtMs', 'auditAfterCapturedAtMs',
+          'auditLoggedAtMs', 'auditDateKey', 'auditPrevStatus',
+          'auditBeforeThumbId', 'auditAfterThumbId',
+          'createdAt', 'updatedAt', 'updatedAtEpochMs'
+        ]) &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 100 &&
+        (!('description' in data) || (data.description is string && data.description.size() <= 400)) &&
+        (!('category' in data) || data.category in ['HOUSEHOLD', 'DEEP_CLEAN', 'OUTDOOR', 'LEARNING', 'OTHER']) &&
+        data.rewardPence is int && data.rewardPence >= 0 && data.rewardPence <= 1000000 &&
+        (!('rewardPoints' in data) || (data.rewardPoints is int && data.rewardPoints >= 0 && data.rewardPoints <= 1000000)) &&
+        (!('rewardType' in data) || data.rewardType in ['MONEY', 'POINTS', 'BOTH']) &&
+        (!('assignedChildId' in data) || isOptionalId(data.assignedChildId)) &&
+        (!('claimedByChildId' in data) || isOptionalId(data.claimedByChildId)) &&
+        data.status in ['PROPOSED', 'AVAILABLE', 'CLAIMED', 'IN_PROGRESS', 'AWAITING_APPROVAL', 'APPROVED'] &&
+        (!('steps' in data) || (data.steps is list && data.steps.size() <= 20)) &&
+        (!('rotationChildIds' in data) || (data.rotationChildIds is list && data.rotationChildIds.size() <= 12)) &&
+        isOptInt(data, 'screenTimeMinutes', 0, 1440) &&
+        (!('kidProposal' in data) || data.kidProposal is bool) &&
+        (!('proposedByChildId' in data) || isOptionalId(data.proposedByChildId)) &&
+        isOptBool(data, 'requiresPhotoProof') &&
+        (!('auditStatus' in data) || data.auditStatus in ['NONE', 'FAILED', 'OVERRIDDEN_VOID', 'OVERRIDDEN_APPROVED', 'OVERRIDDEN_BONUS']) &&
+        isOptString(data, 'auditNote', 240) &&
+        isOptInt(data, 'auditBeforeCapturedAtMs', 0, 9999999999999) &&
+        isOptInt(data, 'auditAfterCapturedAtMs', 0, 9999999999999) &&
+        isOptInt(data, 'auditLoggedAtMs', 0, 9999999999999) &&
+        isOptString(data, 'auditDateKey', 20) &&
+        isOptString(data, 'auditPrevStatus', 40) &&
+        isOptString(data, 'auditBeforeThumbId', 128) &&
+        isOptString(data, 'auditAfterThumbId', 128) &&
+        isValidTs(data.createdAt) &&
+        isValidTs(data.updatedAt);
+    }
+
+    function isValidReward(data) {
+      return data.keys().hasAll(['title', 'costPence', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly([
+          'title', 'description', 'category', 'costPence', 'costPoints',
+          'iconKey', 'active', 'screenTimeMinutes', 'createdAt', 'updatedAt', 'updatedAtEpochMs'
+        ]) &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 80 &&
+        isOptString(data, 'description', 300) &&
+        (!('category' in data) || data.category in ['SCREEN_TIME', 'TOYS', 'OUTINGS', 'TREATS', 'PRIVILEGES']) &&
+        data.costPence is int && data.costPence >= 0 && data.costPence <= 10000000 &&
+        isOptInt(data, 'costPoints', 0, 10000000) &&
+        isOptString(data, 'iconKey', 40) &&
+        isOptBool(data, 'active') &&
+        isOptInt(data, 'screenTimeMinutes', 0, 1440) &&
+        isOptInt(data, 'updatedAtEpochMs', 0, 9999999999999) &&
+        isValidTs(data.createdAt) &&
+        isValidTs(data.updatedAt);
+    }
+
+    function isValidTransaction(data) {
+      return data.keys().hasAll([
+          'childId', 'title', 'type', 'amountPence', 'pointsDelta',
+          'status', 'createdByUid', 'createdAtEpochMs', 'createdAt'
+        ]) &&
+        data.keys().hasOnly([
+          'childId', 'childName', 'title', 'type', 'amountPence', 'pointsDelta',
+          'status', 'rewardId', 'spendCategory', 'screenTimeMinutes',
+          'createdByUid', 'createdAtEpochMs', 'createdAt'
+        ]) &&
+        isValidId(data.childId) &&
+        isOptString(data, 'childName', 60) &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 120 &&
+        data.type in [
+          'EARN_CHORE', 'EARN_STANDARD', 'EARN_BONUS', 'REDEEM_REWARD',
+          'ADJUSTMENT', 'BEHAVIOR_BONUS', 'BEHAVIOR_DEDUCTION', 'CASHOUT_REQUEST',
+          'PAYDAY_PAYOUT', 'VAULT_TRANSFER', 'INTEREST_EARNED', 'PARENT_MATCH',
+          'CHARITY_GIFT', 'FAMILY_GOAL_CONTRIBUTION', 'WEEKLY_ALLOWANCE',
+          'SCREEN_TIME_EARNED', 'SCREEN_TIME_USED', 'GIFT_MONEY',
+          'IRL_CARD_SPEND', 'ADVANCE_ISSUED', 'ADVANCE_REPAYMENT'
+        ] &&
+        data.amountPence is int && data.amountPence >= -10000000 && data.amountPence <= 10000000 &&
+        data.pointsDelta is int && data.pointsDelta >= -10000000 && data.pointsDelta <= 10000000 &&
+        data.status in ['COMPLETED', 'PENDING_FULFILLMENT', 'FULFILLED', 'REFUNDED'] &&
+        (!('rewardId' in data) || isOptionalId(data.rewardId)) &&
+        isOptString(data, 'spendCategory', 40) &&
+        isOptInt(data, 'screenTimeMinutes', 0, 1440) &&
+        isValidId(data.createdByUid) &&
+        data.createdAtEpochMs is int && data.createdAtEpochMs > 0 &&
+        isValidTs(data.createdAt);
+    }
+
+    function isValidChildTxSettlement(data, txId) {
+      return data.keys().hasAll(['txId', 'childId', 'settledByUid', 'outcome', 'createdAt']) &&
+        data.keys().hasOnly(['txId', 'childId', 'settledByUid', 'outcome', 'createdAt']) &&
+        data.txId == txId &&
+        isValidId(data.txId) &&
+        isValidId(data.childId) &&
+        data.settledByUid == request.auth.uid &&
+        isValidId(data.settledByUid) &&
+        data.outcome in ['APPLIED', 'DECLINED'] &&
+        isValidTs(data.createdAt);
+    }
+
+    // Compressed Before/After Parent Audit photo thumbnails synced across linked devices
+    function isValidAuditPhoto(data, photoId) {
+      return data.keys().hasAll([
+          'photoId', 'itemType', 'itemId', 'childId', 'slot',
+          'capturedAtEpochMs', 'jpegBase64', 'createdAt'
+        ]) &&
+        data.keys().hasOnly([
+          'photoId', 'itemType', 'itemId', 'childId', 'slot',
+          'capturedAtEpochMs', 'jpegBase64', 'createdAt'
+        ]) &&
+        data.photoId == photoId &&
+        isValidId(data.photoId) &&
+        data.itemType in ['standard', 'chore'] &&
+        isValidId(data.itemId) &&
+        isValidId(data.childId) &&
+        data.slot in ['before', 'after'] &&
+        data.capturedAtEpochMs is int && data.capturedAtEpochMs > 0 &&
+        data.jpegBase64 is string && data.jpegBase64.size() >= 1 && data.jpegBase64.size() <= 88000 &&
+        isValidTs(data.createdAt);
+    }
+
+    // FCM device push tokens for parent completion alerts (server Cloud Function reads these)
+    function isValidPushToken(data) {
+      return data.keys().hasAll(['uid', 'role', 'platform', 'fcmToken', 'approvalAlertsEnabled', 'updatedAt']) &&
+        data.keys().hasOnly(['uid', 'role', 'platform', 'fcmToken', 'approvalAlertsEnabled', 'updatedAt']) &&
+        data.uid == request.auth.uid &&
+        isValidId(data.uid) &&
+        data.role in ['parent', 'child'] &&
+        data.platform == 'android' &&
+        data.fcmToken is string && data.fcmToken.size() >= 1 && data.fcmToken.size() <= 4096 &&
+        data.approvalAlertsEnabled is bool &&
+        isValidTs(data.updatedAt);
+    }
+
+    function isValidSpotCheck(data) {
+      return data.keys().hasAll(['childId', 'room', 'status', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['childId', 'childName', 'room', 'status', 'note', 'photoCount', 'createdAt', 'updatedAt', 'updatedAtEpochMs']) &&
+        isValidId(data.childId) &&
+        isOptString(data, 'childName', 60) &&
+        data.room is string && data.room.size() >= 1 && data.room.size() <= 60 &&
+        data.status in ['REQUESTED', 'SUBMITTED', 'PASSED'] &&
+        isOptString(data, 'note', 240) &&
+        isOptInt(data, 'photoCount', 0, 20) &&
+        isOptInt(data, 'updatedAtEpochMs', 0, 9999999999999) &&
+        isValidTs(data.createdAt) &&
+        isValidTs(data.updatedAt);
+    }
+
+    function isValidIssue(data) {
+      return data.keys().hasAll(['childId', 'title', 'appealStatus', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['childId', 'childName', 'title', 'notes', 'deductionPence', 'appealStatus', 'appealNote', 'createdAt', 'updatedAt', 'updatedAtEpochMs']) &&
+        isValidId(data.childId) &&
+        isOptString(data, 'childName', 60) &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 100 &&
+        isOptString(data, 'notes', 300) &&
+        isOptInt(data, 'deductionPence', 0, 1000000) &&
+        data.appealStatus in ['NONE', 'APPEALED', 'RESOLVED'] &&
+        isOptString(data, 'appealNote', 300) &&
+        isOptInt(data, 'updatedAtEpochMs', 0, 9999999999999) &&
+        isValidTs(data.createdAt) &&
+        isValidTs(data.updatedAt);
+    }
+
+    function isValidPreset(data) {
+      return data.keys().hasAll(['label', 'amountPence', 'positive', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['label', 'amountPence', 'positive', 'createdAt', 'updatedAt', 'updatedAtEpochMs']) &&
+        data.label is string && data.label.size() >= 1 && data.label.size() <= 80 &&
+        data.amountPence is int && data.amountPence >= 0 && data.amountPence <= 1000000 &&
+        data.positive is bool &&
+        isOptInt(data, 'updatedAtEpochMs', 0, 9999999999999) &&
+        isValidTs(data.createdAt) &&
+        isValidTs(data.updatedAt);
+    }
+
+    function isValidNotice(data) {
+      return data.keys().hasAll(['childId', 'label', 'dismissed', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['childId', 'label', 'amountPence', 'dismissed', 'createdAt', 'updatedAt', 'updatedAtEpochMs']) &&
+        isValidId(data.childId) &&
+        data.label is string && data.label.size() >= 1 && data.label.size() <= 120 &&
+        isOptInt(data, 'amountPence', -1000000, 1000000) &&
+        data.dismissed is bool &&
+        isOptInt(data, 'updatedAtEpochMs', 0, 9999999999999) &&
+        isValidTs(data.createdAt) &&
+        isValidTs(data.updatedAt);
+    }
+
+    function isValidWishItem(data) {
+      return data.keys().hasAll(['childId', 'title', 'targetPence', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['childId', 'title', 'targetPence', 'category', 'notes', 'priority', 'hasPhoto', 'purchased', 'createdAt', 'updatedAt', 'updatedAtEpochMs']) &&
+        isValidId(data.childId) &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 80 &&
+        data.targetPence is int && data.targetPence >= 0 && data.targetPence <= 10000000 &&
+        isOptString(data, 'category', 40) &&
+        isOptString(data, 'notes', 240) &&
+        isOptInt(data, 'priority', 0, 100) &&
+        isOptBool(data, 'hasPhoto') &&
+        isOptBool(data, 'purchased') &&
+        isOptInt(data, 'updatedAtEpochMs', 0, 9999999999999) &&
+        isValidTs(data.createdAt) &&
+        isValidTs(data.updatedAt);
+    }
+
+    function isValidPerkProposal(data) {
+      return data.keys().hasAll(['childId', 'title', 'status', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['childId', 'childName', 'title', 'note', 'suggestedCostPence', 'status', 'category', 'createdAt', 'updatedAt', 'updatedAtEpochMs']) &&
+        isValidId(data.childId) &&
+        isOptString(data, 'childName', 60) &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 80 &&
+        isOptString(data, 'note', 240) &&
+        isOptInt(data, 'suggestedCostPence', 0, 10000000) &&
+        data.status in ['PENDING', 'APPROVED', 'DECLINED'] &&
+        isOptString(data, 'category', 40) &&
+        isOptInt(data, 'updatedAtEpochMs', 0, 9999999999999) &&
+        isValidTs(data.createdAt) &&
+        isValidTs(data.updatedAt);
+    }
+
+    // --- COLLECTIONS ---
+
+    // Private per-user household pointer (no cross-user reads or listing)
+    match /users/{uid} {
+      allow get: if isOwner(uid);
+      allow list: if false;
+      allow create, update: if isOwner(uid) &&
+        isValidId(uid) &&
+        isValidUserLink(incoming()) &&
+        existsAfter(memberPath(incoming().householdId, uid)) &&
+        getAfter(memberPath(incoming().householdId, uid)).data.role == incoming().role;
+      allow delete: if isOwner(uid);
+    }
+
+    // Short-lived single-use invite tokens (15-min TTL; high-entropy random tokens for new invites;
+    // legacy 6-digit reads/redemptions preserved only for pre-existing unexpired invites).
+    // Remaining backend requirement: deploy a rate-limited Cloud Function (`redeemHouseholdInvite`)
+    // + Play Integrity App Check enforcement and restrict `allow get` here to household parents.
+    match /invites/{code} {
+      allow get: if isSignedIn() && isValidInviteCode(code);
+      allow list: if isSignedIn() && (
+        existing().createdByUid == request.auth.uid ||
+        isHouseholdParent(existing().householdId)
+      );
+      allow create: if isSignedIn() &&
+        isValidHighEntropyInviteToken(code) &&
+        isValidInvite(incoming()) &&
+        incoming().createdByUid == request.auth.uid &&
+        incoming().redeemed == false &&
+        incoming().expiresAt > request.time &&
+        incoming().expiresAt <= request.time + duration.value(16, 'm') &&
+        isHouseholdParent(incoming().householdId);
+      allow update: if isSignedIn() &&
+        isValidInviteCode(code) &&
+        isValidInvite(incoming()) &&
+        incoming().householdId == existing().householdId &&
+        incoming().role == existing().role &&
+        incoming().linkedChildId == existing().linkedChildId &&
+        incoming().createdByUid == existing().createdByUid &&
+        incoming().createdAt == existing().createdAt &&
+        (
+          isHouseholdParent(existing().householdId) ||
+          (
+            existing().redeemed == false &&
+            existing().expiresAt > request.time &&
+            existing().expiresAt <= existing().createdAt + duration.value(16, 'm') &&
+            incoming().redeemed == true &&
+            incoming().redeemedByUid == request.auth.uid &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['redeemed', 'redeemedByUid', 'redeemedAt']) &&
+            existsAfter(memberPath(existing().householdId, request.auth.uid))
+          )
+        );
+      allow delete: if isSignedIn() && isValidInviteCode(code) && isHouseholdParent(existing().householdId);
+    }
+
+    // Shared Household root document
+    match /households/{householdId} {
+      allow get: if isValidId(householdId) && isHouseholdMember(householdId);
+      allow list: if false;
+      allow create: if isSignedIn() &&
+        isValidId(householdId) &&
+        isValidHousehold(incoming()) &&
+        incoming().ownerUid == request.auth.uid &&
+        existsAfter(memberPath(householdId, request.auth.uid)) &&
+        getAfter(memberPath(householdId, request.auth.uid)).data.role == 'parent';
+      allow update: if isValidId(householdId) &&
+        isValidHousehold(incoming()) &&
+        isHouseholdParent(householdId) &&
+        incoming().ownerUid == existing().ownerUid &&
+        incoming().createdAt == existing().createdAt;
+      allow delete: if isValidId(householdId) &&
+        isHouseholdParent(householdId) &&
+        existing().ownerUid == request.auth.uid;
+
+      // Parent-only PIN/recovery code hashes (never visible to child members)
+      match /parentPrivate/{docId} {
+        allow get, list: if isHouseholdParent(householdId);
+        allow create, update: if isValidId(docId) && isValidParentPrivate(incoming()) && isHouseholdParent(householdId);
+        allow delete: if isValidId(docId) && isHouseholdParent(householdId);
+      }
+
+      // Household Membership & RBAC Roles
+      match /members/{uid} {
+        allow get: if isValidId(uid) && (isOwner(uid) || isHouseholdMember(householdId));
+        allow list: if isHouseholdMember(householdId);
+        allow create: if isSignedIn() &&
+          isValidId(uid) &&
+          isValidMember(incoming(), uid) &&
+          (
+            // Case 1: Creating new household as owner/parent
+            (
+              request.auth.uid == uid &&
+              incoming().role == 'parent' &&
+              !exists(householdPath(householdId)) &&
+              getAfter(householdPath(householdId)).data.ownerUid == uid
+            ) ||
+            // Case 2: Joining via valid, unredeemed, unexpired invite token (or legacy 6-digit code)
+            (
+              request.auth.uid == uid &&
+              ('inviteCode' in incoming()) &&
+              isValidInviteCode(incoming().inviteCode) &&
+              get(invitePath(incoming().inviteCode)).data.householdId == householdId &&
+              get(invitePath(incoming().inviteCode)).data.redeemed == false &&
+              get(invitePath(incoming().inviteCode)).data.expiresAt > request.time &&
+              get(invitePath(incoming().inviteCode)).data.expiresAt <= get(invitePath(incoming().inviteCode)).data.createdAt + duration.value(16, 'm') &&
+              get(invitePath(incoming().inviteCode)).data.role == incoming().role &&
+              get(invitePath(incoming().inviteCode)).data.linkedChildId == incoming().linkedChildId &&
+              getAfter(invitePath(incoming().inviteCode)).data.redeemed == true &&
+              getAfter(invitePath(incoming().inviteCode)).data.redeemedByUid == uid
+            ) ||
+            // Case 3: Household owner adding a member directly
+            isHouseholdOwner(householdId)
+          );
+        allow update: if isValidId(uid) &&
+          isValidMember(incoming(), uid) &&
+          incoming().uid == existing().uid &&
+          incoming().createdAt == existing().createdAt &&
+          (
+            isHouseholdOwner(householdId) ||
+            (
+              isHouseholdParent(householdId) &&
+              existing().role == 'child' &&
+              incoming().role == 'child'
+            )
+          );
+        allow delete: if isValidId(uid) && (
+          isHouseholdOwner(householdId) ||
+          isOwner(uid) ||
+          (isHouseholdParent(householdId) && existing().role == 'child')
+        );
+      }
+
+      // APPEND-ONLY Transactions Ledger (create-only for amounts; parent status-only updates)
+      match /transactions/{txId} {
+        allow get: if isValidId(txId) && isHouseholdMember(householdId);
+        allow list: if isHouseholdMember(householdId);
+        allow create: if isValidId(txId) &&
+          isValidTransaction(incoming()) &&
+          incoming().createdByUid == request.auth.uid &&
+          (
+            isHouseholdParent(householdId) ||
+            (
+              isLinkedChild(householdId, incoming().childId) &&
+              incoming().amountPence <= 0 &&
+              incoming().pointsDelta <= 0 &&
+              incoming().type in [
+                'REDEEM_REWARD', 'CASHOUT_REQUEST', 'VAULT_TRANSFER',
+                'CHARITY_GIFT', 'FAMILY_GOAL_CONTRIBUTION', 'SCREEN_TIME_USED'
+              ]
+            )
+          );
+        allow update: if isValidId(txId) &&
+          isHouseholdParent(householdId) &&
+          isValidTransaction(incoming()) &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['status']);
+        allow delete: if isValidId(txId) && isHouseholdOwner(householdId);
+      }
+
+      // Child Profiles
+      match /children/{childId} {
+        allow get: if isValidId(childId) && isHouseholdMember(householdId);
+        allow list: if isHouseholdMember(householdId);
+        allow create: if isValidId(childId) && isValidChild(incoming()) && isHouseholdParent(householdId);
+        allow update: if isValidId(childId) &&
+          isValidChild(incoming()) &&
+          incoming().createdAt == existing().createdAt &&
+          (
+            isHouseholdParent(householdId) ||
+            (
+              isLinkedChild(householdId, childId) &&
+              incoming().diff(existing()).affectedKeys().hasOnly([
+                'activeScreenSessionLabel', 'activeScreenSessionTotalSeconds',
+                'activeScreenSessionRemainingSeconds', 'activeScreenSessionStartedEpochMs',
+                'updatedAt', 'updatedAtEpochMs'
+              ])
+            )
+          );
+        allow delete: if isValidId(childId) && isHouseholdParent(householdId);
+      }
+
+      // Daily Standards
+      match /standards/{stdId} {
+        allow get: if isValidId(stdId) && isHouseholdMember(householdId);
+        allow list: if isHouseholdMember(householdId);
+        allow create: if isValidId(stdId) && isValidStandard(incoming()) && isHouseholdParent(householdId);
+        allow update: if isValidId(stdId) &&
+          isValidStandard(incoming()) &&
+          incoming().createdAt == existing().createdAt &&
+          (
+            isHouseholdParent(householdId) ||
+            (
+              isLinkedChild(householdId, existing().childId) &&
+              incoming().childId == existing().childId &&
+              incoming().diff(existing()).affectedKeys().hasOnly([
+                'inProgressToday', 'completedToday', 'flaggedNote', 'progressDateKey', 'updatedAt', 'updatedAtEpochMs'
+              ])
+            )
+          );
+        allow delete: if isValidId(stdId) && isHouseholdParent(householdId);
+      }
+
+      // Chores
+      match /chores/{choreId} {
+        allow get: if isValidId(choreId) && isHouseholdMember(householdId);
+        allow list: if isHouseholdMember(householdId);
+        allow create: if isValidId(choreId) &&
+          isValidChore(incoming()) &&
+          (
+            isHouseholdParent(householdId) ||
+            (
+              isLinkedChild(householdId, incoming().proposedByChildId) &&
+              incoming().kidProposal == true &&
+              incoming().status == 'PROPOSED'
+            )
+          );
+        allow update: if isValidId(choreId) &&
+          isValidChore(incoming()) &&
+          incoming().createdAt == existing().createdAt &&
+          (
+            isHouseholdParent(householdId) ||
+            (
+              isHouseholdMember(householdId) &&
+              get(memberPath(householdId, request.auth.uid)).data.role == 'child' &&
+              existing().status in ['AVAILABLE', 'CLAIMED', 'IN_PROGRESS'] &&
+              incoming().status in ['CLAIMED', 'IN_PROGRESS', 'AWAITING_APPROVAL', 'AVAILABLE'] &&
+              (
+                existing().assignedChildId == '' ||
+                existing().assignedChildId == get(memberPath(householdId, request.auth.uid)).data.linkedChildId
+              ) &&
+              existing().claimedByChildId in ['', get(memberPath(householdId, request.auth.uid)).data.linkedChildId] &&
+              incoming().claimedByChildId in ['', get(memberPath(householdId, request.auth.uid)).data.linkedChildId] &&
+              incoming().diff(existing()).affectedKeys().hasOnly([
+                'claimedByChildId', 'status', 'timerStartedEpochMs',
+                'timerRemainingSeconds', 'hasBeforePhoto', 'hasAfterPhoto',
+                'updatedAt', 'updatedAtEpochMs'
+              ])
+            )
+          );
+        allow delete: if isValidId(choreId) && isHouseholdParent(householdId);
+      }
+
+      // Rewards (parent writes only)
+      match /rewards/{rewardId} {
+        allow get: if isValidId(rewardId) && isHouseholdMember(householdId);
+        allow list: if isHouseholdMember(householdId);
+        allow create: if isValidId(rewardId) && isValidReward(incoming()) && isHouseholdParent(householdId);
+        allow update: if isValidId(rewardId) && isValidReward(incoming()) && isHouseholdParent(householdId) && incoming().createdAt == existing().createdAt;
+        allow delete: if isValidId(rewardId) && isHouseholdParent(householdId);
+      }
+
+      // Spot Checks metadata
+      match /spotChecks/{spotCheckId} {
+        allow get: if isValidId(spotCheckId) && isHouseholdMember(householdId);
+        allow list: if isHouseholdMember(householdId);
+        allow create: if isValidId(spotCheckId) && isValidSpotCheck(incoming()) && isHouseholdParent(householdId);
+        allow update: if isValidId(spotCheckId) &&
+          isValidSpotCheck(incoming()) &&
+          incoming().createdAt == existing().createdAt &&
+          (
+            isHouseholdParent(householdId) ||
+            (
+              isLinkedChild(householdId, existing().childId) &&
+              incoming().status == 'SUBMITTED' &&
+              incoming().diff(existing()).affectedKeys().hasOnly(['status', 'note', 'photoCount', 'updatedAt', 'updatedAtEpochMs'])
+            )
+          );
+        allow delete: if isValidId(spotCheckId) && isHouseholdParent(householdId);
+      }
+
+      // Issues & Appeals
+      match /issues/{issueId} {
+        allow get: if isValidId(issueId) && isHouseholdMember(householdId);
+        allow list: if isHouseholdMember(householdId);
+        allow create: if isValidId(issueId) && isValidIssue(incoming()) && isHouseholdParent(householdId);
+        allow update: if isValidId(issueId) &&
+          isValidIssue(incoming()) &&
+          incoming().createdAt == existing().createdAt &&
+          (
+            isHouseholdParent(householdId) ||
+            (
+              isLinkedChild(householdId, existing().childId) &&
+              incoming().appealStatus == 'APPEALED' &&
+              incoming().diff(existing()).affectedKeys().hasOnly(['appealStatus', 'appealNote', 'updatedAt', 'updatedAtEpochMs'])
+            )
+          );
+        allow delete: if isValidId(issueId) && isHouseholdParent(householdId);
+      }
+
+      // Behaviour Presets (parent writes only)
+      match /behaviorPresets/{presetId} {
+        allow get: if isValidId(presetId) && isHouseholdMember(householdId);
+        allow list: if isHouseholdMember(householdId);
+        allow create: if isValidId(presetId) && isValidPreset(incoming()) && isHouseholdParent(householdId);
+        allow update: if isValidId(presetId) && isValidPreset(incoming()) && isHouseholdParent(householdId) && incoming().createdAt == existing().createdAt;
+        allow delete: if isValidId(presetId) && isHouseholdParent(householdId);
+      }
+
+      // Notices
+      match /notices/{noticeId} {
+        allow get: if isValidId(noticeId) && isHouseholdMember(householdId);
+        allow list: if isHouseholdMember(householdId);
+        allow create: if isValidId(noticeId) && isValidNotice(incoming()) && isHouseholdParent(householdId);
+        allow update: if isValidId(noticeId) &&
+          isValidNotice(incoming()) &&
+          incoming().createdAt == existing().createdAt &&
+          (
+            isHouseholdParent(householdId) ||
+            (
+              isLinkedChild(householdId, existing().childId) &&
+              incoming().diff(existing()).affectedKeys().hasOnly(['dismissed', 'updatedAt', 'updatedAtEpochMs'])
+            )
+          );
+        allow delete: if isValidId(noticeId) && isHouseholdParent(householdId);
+      }
+
+      // Wish List Items
+      match /wishItems/{wishId} {
+        allow get: if isValidId(wishId) && isHouseholdMember(householdId);
+        allow list: if isHouseholdMember(householdId);
+        allow create: if isValidId(wishId) && isValidWishItem(incoming()) && (isHouseholdParent(householdId) || isLinkedChild(householdId, incoming().childId));
+        allow update: if isValidId(wishId) && isValidWishItem(incoming()) && incoming().createdAt == existing().createdAt && (isHouseholdParent(householdId) || (isLinkedChild(householdId, existing().childId) && incoming().childId == existing().childId));
+        allow delete: if isValidId(wishId) && (isHouseholdParent(householdId) || isLinkedChild(householdId, existing().childId));
+      }
+
+      // Perk Proposals
+      match /perkProposals/{proposalId} {
+        allow get: if isValidId(proposalId) && isHouseholdMember(householdId);
+        allow list: if isHouseholdMember(householdId);
+        allow create: if isValidId(proposalId) &&
+          isValidPerkProposal(incoming()) &&
+          (isHouseholdParent(householdId) || (isLinkedChild(householdId, incoming().childId) && incoming().status == 'PENDING'));
+        allow update: if isValidId(proposalId) && isValidPerkProposal(incoming()) && isHouseholdParent(householdId) && incoming().createdAt == existing().createdAt;
+        allow delete: if isValidId(proposalId) && isHouseholdParent(householdId);
+      }
+
+      // Immutable once-only settlement ledger for child-authored transactions
+      match /childTxSettlements/{txId} {
+        allow get: if isValidId(txId) && isHouseholdMember(householdId);
+        allow list: if isHouseholdMember(householdId);
+        allow create: if isValidId(txId) &&
+          isHouseholdParent(householdId) &&
+          isValidChildTxSettlement(incoming(), txId);
+        allow update: if false;
+        allow delete: if isValidId(txId) && isHouseholdOwner(householdId);
+      }
+
+      // Compressed Before/After Parent Audit photo thumbnails synced across linked devices
+      match /auditPhotos/{photoId} {
+        allow get: if isValidId(photoId) && (
+          isHouseholdParent(householdId) ||
+          isLinkedChild(householdId, resource.data.childId)
+        );
+        allow list: if isHouseholdParent(householdId) || (
+          isHouseholdMember(householdId) &&
+          get(memberPath(householdId, request.auth.uid)).data.role == 'child' &&
+          resource.data.childId == get(memberPath(householdId, request.auth.uid)).data.linkedChildId
+        );
+        allow create: if isValidId(photoId) &&
+          isHouseholdParent(householdId) &&
+          isValidAuditPhoto(incoming(), photoId);
+        allow update: if false;
+        allow delete: if isValidId(photoId) && isHouseholdParent(householdId);
+      }
+
+      // FCM device push tokens for parent completion alerts (server Cloud Function reads these)
+      match /pushTokens/{deviceId} {
+        allow get: if isValidId(deviceId) && (isHouseholdParent(householdId) || isOwner(resource.data.uid));
+        allow list: if isHouseholdParent(householdId);
+        allow create, update: if isValidId(deviceId) &&
+          isHouseholdMember(householdId) &&
+          isValidPushToken(incoming()) &&
+          incoming().role == get(memberPath(householdId, request.auth.uid)).data.role;
+        allow delete: if isValidId(deviceId) &&
+          isHouseholdMember(householdId) &&
+          (isHouseholdParent(householdId) || isOwner(resource.data.uid));
+      }
+    }
+  }
+}

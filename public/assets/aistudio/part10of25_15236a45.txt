@@ -1,0 +1,251 @@
+          <g class="trophy-group">
+            <path d="M 310 24 H 326 V 31 C 326 35.5 322.5 39 318 39 C 313.5 39 310 35.5 310 31 Z" fill="#fbbf24" stroke="#fef08a" stroke-width="1"/>
+            <path d="M 310 26 H 307 C 307 30 308.5 32 310.5 32.5 M 326 26 H 329 C 329 30 327.5 32 325.5 32.5" fill="none" stroke="#fbbf24" stroke-width="1.6" stroke-linecap="round"/>
+            <rect x="316" y="39" width="4" height="4.5" fill="#f59e0b"/>
+            <rect x="312.5" y="43.5" width="11" height="2.6" rx="1.2" fill="#fde68a"/>
+            <polygon points="318,27.5 319.1,30 321.8,30.2 319.7,31.9 320.3,34.5 318,33.1 315.7,34.5 316.3,31.9 314.2,30.2 316.9,30" fill="#ffffff"/>
+          </g>
+
+          <path d="${fullPath}" fill="none" stroke="${pal.trailIdle}" stroke-width="2.5" stroke-dasharray="5 5" stroke-linecap="round"/>
+          <path d="${activePath}" fill="none" stroke="url(#trailActiveGrad)" stroke-width="3.2" stroke-linecap="round"/>
+
+          ${nodesMarkup}
+
+          <g style="cursor:pointer;" onclick="window._act('inspectMapKid','${kidId}')">
+            <line x1="${pin.cx}" y1="${pin.cy + 13}" x2="${pin.stemX}" y2="${pin.stemY - 4}" stroke="${accent}" stroke-width="2" stroke-linecap="round"/>
+            <circle cx="${pin.stemX}" cy="${pin.stemY}" r="3" fill="${accent}"/>
+            <circle cx="${pin.cx}" cy="${pin.cy}" r="15.5" fill="${pal.pinRingFill}" stroke="${accent}" stroke-width="2.2"/>
+            <image href="${imgHref}" x="${pin.cx - 13.5}" y="${pin.cy - 13.5}" width="27" height="27" preserveAspectRatio="xMidYMid slice" clip-path="url(#clipKidPin)"/>
+          </g>
+        </svg>
+        <div class="pot-overlay">
+          <div class="pot-main">${potMain}</div>
+          <div class="pot-sub">${potSub}</div>
+        </div>
+      </div>
+    `;
+  }
+
+  function renderDualThemeCheckpointMap(cycleKey) {
+    const kidId = ui.profile || 'kayden';
+    const xp = getTotalXp(kidId);
+    const goal = getWeeklyBudgetXp();
+    const toGo = Math.max(0, goal - xp);
+    const barPct = Math.max(0, Math.min(100, (xp / goal) * 100));
+    const gate = getStandardsGateStatus(kidId, cycleKey);
+
+    const fTasks = getTasksForKidAndDate(kidId, new Date());
+    const fRec = ensureDayRecord(getTodayStr(), kidId);
+    const fDone = fRec.excused ? fTasks.length : fTasks.filter(t => fRec.completedIds.includes(t.id)).length;
+    const fTotal = fTasks.length;
+
+    const cycle = getCycleEarnings(kidId, cycleKey);
+    const todayStr = getTodayStr();
+    const previewTasks = fTasks.slice(0, 3);
+
+    return `
+      <div>
+        <div class="tp-hero-amount mono-num">${xpToGBP(xp)}</div>
+        <div class="tp-hero-goal-line">of ${xpToGBP(goal)} weekly budget · ${gate.unlocked ? 'Cashout unlocked' : `${gate.daysCompleted}/${gate.required} standard days done`}</div>
+
+        <div class="tp-progress-meta-top">${xpToGBP(goal)} Cap</div>
+        <div class="tp-bar-track" onclick="window._act('openEarnings')" style="cursor:pointer;">
+          <div class="tp-bar-fill" style="width:${barPct.toFixed(1)}%;"></div>
+        </div>
+        <div class="tp-progress-meta-bot">
+          <span><strong>${xpToGBP(xp)} earned</strong> · ${xp >= goal ? 'Weekly cap reached!' : `${xpToGBP(toGo)} left in budget`}</span>
+          <span class="tp-bonus-note" style="color:${gate.unlocked ? 'var(--green)' : '#92400E'};">${gate.unlocked ? 'Cashout unlocked ✓' : `Hit ${gate.required}/7 days to unlock cashout`}</span>
+        </div>
+        ${xp >= goal ? `
+          <div style="margin-top:10px;padding:10px 12px;border-radius:12px;background:rgba(22,164,119,0.10);border:1px solid rgba(22,164,119,0.28);font-size:12px;color:#0F766E;line-height:1.4;">
+            <strong>Weekly cap reached!</strong> Keep going with extra jobs — going above and beyond may earn you an extra reward at the end of the month.
+          </div>
+        ` : ''}
+      </div>
+
+      <div class="card">
+        <div class="section-title" style="margin:0 0 6px;">
+          <span>Week Summary</span>
+          <span class="badge blue">${cycle.daysCompleted}/7 days</span>
+        </div>
+        <div class="tp-week-row">
+          ${cycle.dayBreakdown.map(d => {
+            const isFuture = d.rag === 'future';
+            const symbol = d.rag === 'green' ? '✓' : (d.rag === 'amber' ? '•' : (d.rag === 'red' ? '!' : ''));
+            return `
+              <button type="button" class="tp-week-dot-btn" ${isFuture ? 'disabled' : `onclick="window._act('openHistory','${d.dateStr}')"`}>
+                <span class="tp-week-lbl">${d.shortLabel}</span>
+                <span class="tp-week-dot ${d.rag} ${d.isToday ? 'today-ring' : ''}">${symbol}</span>
+              </button>
+            `;
+          }).join('')}
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="section-title" style="margin:0 0 8px;">
+          <span>Today's Standards</span>
+          <span style="font-size:12px;color:var(--muted);font-weight:700;">(${fDone}/${fTotal} complete)</span>
+        </div>
+        ${previewTasks.map(t => {
+          const done = fRec.excused || fRec.completedIds.includes(t.id);
+          return `
+            <div class="tp-preview-row" onclick="${done ? "window._act('jumpToStandards')" : `window._act('toggleTask','${t.id}')`}">
+              <span class="tp-preview-check ${done ? 'done' : ''}">${done ? '✓' : ''}</span>
+              <span style="font-size:14px;font-weight:600;${done ? 'color:var(--muted);text-decoration:line-through;' : 'color:var(--text);'}">${escHtml(t.title)}</span>
+            </div>
+          `;
+        }).join('')}
+        <button type="button" class="tp-primary-cta ${fDone === fTotal && fTotal > 0 ? 'complete' : ''}" onclick="window._act('jumpToStandards')">
+          <span>${fDone === fTotal && fTotal > 0 ? "Today's Standards Complete ✓" : "Complete Today's Standards →"}</span>
+        </button>
+      </div>
+    `;
+  }
+
+  function applySolarBodyTheme(dateObj) {
+    const solar = getDronfieldSolarInfo(dateObj || new Date(), (state && state.skyOverride) || 'auto');
+    document.body.setAttribute('data-sky', solar.phase || 'night');
+    if (typeof applyWeatherWallpaper === 'function') applyWeatherWallpaper();
+    const themeMeta = document.querySelector('meta[name="theme-color"]');
+    if (themeMeta) {
+      themeMeta.setAttribute('content', solar.phase === 'day' ? '#dbeafe' : (solar.phase === 'dawn' ? '#fde8d8' : (solar.phase === 'dusk' ? '#1e1b4b' : '#081224')));
+    }
+  }
+
+
+  (function setupLiveSolarWatcher() {
+    if (window.__dailyHqSolarWatcherInstalled) return;
+    window.__dailyHqSolarWatcherInstalled = true;
+    let lastPhase = null;
+    function syncSolarPhaseIfChanged() {
+      try {
+        if (typeof getDronfieldSolarInfo !== 'function') return;
+        const solar = getDronfieldSolarInfo(new Date(), (typeof state !== 'undefined' && state && state.skyOverride) || 'auto');
+        const phase = solar && solar.phase ? solar.phase : 'night';
+        if (typeof applySolarBodyTheme === 'function') {
+          applySolarBodyTheme(new Date());
+    document.body.classList.remove('home-locked');
+        }
+        if (lastPhase !== null && lastPhase !== phase && typeof render === 'function') {
+          render();
+        }
+        lastPhase = phase;
+      } catch (_) {}
+    }
+    setInterval(syncSolarPhaseIfChanged, 60000);
+    document.addEventListener('visibilitychange', () => {
+      if (!document.hidden) { syncSolarPhaseIfChanged(); /* sky/weather disabled in production */ }
+    });
+  })();
+
+  function render() {
+    applySolarBodyTheme(new Date());
+    const app = document.getElementById('app');
+    const prevAdminEl = app.querySelector('.admin-fullscreen');
+    const savedAdminScroll = prevAdminEl ? prevAdminEl.scrollTop : 0;
+    const savedWindowScroll = window.scrollY;
+    const prevHistEl = app.querySelector('.history-sheet');
+    const savedHistScroll = prevHistEl ? prevHistEl.scrollTop : 0;
+    const prevAuditEl = app.querySelector('.child-audit-sheet');
+    const savedAuditScroll = prevAuditEl ? prevAuditEl.scrollTop : 0;
+    const now = new Date();
+    const todayStr = getTodayStr();
+    const cycleKey = getPayCycleKey(now);
+    const fridayPayday = isFriday(now);
+    const schoolAttendance = isSchoolAttendanceDay(now);
+    const holidayInfo = getSchoolHolidayInfo(now);
+
+    const submittedSpotsCount = state.spotChecks.filter(s => s.status === 'submitted').length;
+    const appealedIssuesCount = (state.issueLogs || []).filter(i => i.appealStatus === 'appealed').length;
+    const pendingClaimsCount = state.claims.filter(c => c.status === 'pending').length;
+    const pendingCashoutsCount = state.cashouts.filter(c => c.status === 'pending').length;
+    const totalPendingAdmin = submittedSpotsCount + appealedIssuesCount + pendingClaimsCount + pendingCashoutsCount;
+
+    reconcileDeviceOwner();
+    const kidIds = getKidIds();
+    const activeKid = (ui.profile && state.kids[ui.profile]) ? state.kids[ui.profile] : null;
+    if (!activeKid) {
+      const emptyHtml = `
+        <div class="app-shell">
+          <div class="sky-header-wrap">
+            <div class="topbar">
+              <div class="brand"><h1>TidyPay</h1></div>
+              <button type="button" class="sky-icon-btn" onclick="window._act('openAdmin','admin')" title="Admin HQ">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+              </button>
+            </div>
+          </div>
+          <div class="content-pad">
+            <div class="card" style="text-align:center;padding:24px 18px;">
+              <div style="font-size:18px;font-weight:800;margin-bottom:6px;">Finish setting up TidyPay</div>
+              <div style="font-size:13px;color:var(--muted);margin-bottom:14px;">Walk through the quick setup guide or add your first child profile directly.</div>
+              <div style="display:flex;flex-direction:column;gap:8px;">
+                <button type="button" class="btn btn-primary btn-block" onclick="window._act('replayOnboarding')">Continue Setup Guide</button>
+                <button type="button" class="btn btn-block" onclick="window._act('openAddChildModal')">+ Add Child Directly</button>
+              </div>
+            </div>
+          </div>
+        </div>
+        ${ui.addChildModalOpen ? renderAddChildModal() : ''}
+        ${ui.pendingAdminRole ? `
+          <div class="modal-backdrop pin-modal-backdrop" onclick="window._act('closePin')">
+            <div class="modal-box" onclick="event.stopPropagation()">
+              <h3>Admin Access</h3>
+              <div class="field">
+                <input type="password" inputmode="numeric" maxlength="6" id="pinField" autocomplete="off" value="${escHtml(ui.pinInput)}" placeholder="Enter PIN" oninput="window._act('pinType', this.value)" onkeydown="if(event.key==='Enter')window._act('submitPin')">
+              </div>
+              ${ui.pinError ? `<div style="color:#BE123C;font-size:12px;margin-bottom:8px;">${escHtml(ui.pinError)}</div>` : ''}
+              <div style="display:flex;gap:8px;">
+                <button class="btn btn-block" onclick="window._act('closePin')">Cancel</button>
+                <button class="btn btn-primary btn-block" onclick="window._act('submitPin')">Unlock</button>
+              </div>
+            </div>
+          </div>
+        ` : ''}
+        ${ui.adminOpen ? renderFullScreenAdmin(now, todayStr, cycleKey, fridayPayday, submittedSpotsCount, appealedIssuesCount, pendingClaimsCount, pendingCashoutsCount) : ''}
+      `;
+      app.innerHTML = emptyHtml + (ui.onboardingOpen ? renderOnboardingWizard() : '');
+      return;
+    }
+    const isEditable = canEditKidProfile(activeKid.id);
+    const todayTasks = getTasksForKidAndDate(activeKid.id, now);
+    const todayRec = ensureDayRecord(todayStr, activeKid.id);
+    const completedCount = todayRec.excused ? todayTasks.length : todayTasks.filter(t => todayRec.completedIds.includes(t.id)).length;
+    const pct = todayTasks.length ? Math.round((completedCount / todayTasks.length) * 100) : 100;
+    const standardsDate = now;
+    const standardsTasks = todayTasks;
+    const standardsRec = todayRec;
+    const standardsCompletedCount = completedCount;
+    const standardsPct = pct;
+    const pageTitles = { home: 'TidyPay', routine: 'Daily Standards', jobs: 'Earn Money', shop: 'My Wallet' };
+    const cycleInfo = getCycleEarnings(activeKid.id, cycleKey);
+    const kidRejected = state.claims.filter(c => c.kidId === activeKid.id && c.status === 'rejected');
+    const kidBehavNotices = (state.behaviorNotices || []).filter(n => n.kidId === activeKid.id);
+    const kidSpotRequests = state.spotChecks.filter(s => s.kidId === activeKid.id && s.status === 'requested');
+    const kidSubmittedSpots = state.spotChecks.filter(s => s.kidId === activeKid.id && s.status === 'submitted');
+    const kidOpenIssues = (state.issueLogs || []).filter(i => i.kidId === activeKid.id && i.appealStatus !== 'resolved');
+    const payday = getNextPaydayInfo(now);
+
+    const deviceLabel = deviceOwner === 'kayden'
+      ? "📱 Kayden's Phone"
+      : (deviceOwner === 'connie' ? "📱 Connie's Phone" : '📱 Shared / Admin');
+
+    const dayModeBadge = schoolAttendance
+      ? '🎒 DHFS School Day'
+      : (holidayInfo.isHoliday ? `🏖️ ${escHtml(holidayInfo.name)}` : '🌤️ Weekend');
+
+    const totalWalletXp = getTotalXp(activeKid.id);
+    const activeId = ui.profile || 'kayden';
+    const sideKidId = kidIds.find(id => id !== activeId) || activeId;
+    const activeKidObj = state.kids[activeId];
+    const sideKidObj = state.kids[sideKidId];
+    const sideAlert = state.spotChecks.some(s => s.kidId === sideKidId && s.status === 'requested') || (state.issueLogs || []).some(i => i.kidId === sideKidId && i.appealStatus === 'none');
+    const canChangePhoto = deviceOwner === 'shared' || deviceOwner === activeId;
+    const statusText = deviceOwner === activeId ? 'Personal Dashboard' : (deviceOwner === 'shared' ? 'Active View' : 'Read-Only');
+
+    let headerInner = '';
+    if (ui.kidTab === 'home') {
+      headerInner = `
+        <div class="topbar">
+          <div class="brand">

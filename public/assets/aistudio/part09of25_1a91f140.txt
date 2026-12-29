@@ -1,0 +1,379 @@
+      return;
+    }
+    const job = state.bonusJobs.find(j => j.id === jobId);
+    if (!job || !job.active) return;
+    const status = getJobCapStatus(job);
+    if (!status.available) {
+      showToast(status.lockedByCooldown ? `Locked on cooldown (${status.label}).` : 'This job is already claimed or at its household cap.');
+      return;
+    }
+
+    state.claims.unshift({
+      id: 'cl_' + Date.now(),
+      jobId: job.id,
+      jobTitle: job.title,
+      xp: Number(job.xp),
+      kidId,
+      status: 'pending',
+      reason: '',
+      createdAt: new Date().toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }),
+      dateStr: getTodayStr(),
+      cycleKey: getPayCycleKey()
+    });
+    recordKidActivity(kidId);
+    saveState();
+    showToast(`⚡ Claimed "${job.title}" — sent to Admin!`);
+    render();
+  }
+
+  function redeemCash(kidId, cashAmount, xpCost) {
+    if (!canEditKidProfile(kidId)) {
+      showToast(`🔒 Read-only mode — only ${state.kids[kidId].name} can cash out their XP.`);
+      return;
+    }
+    const kid = state.kids[kidId];
+    const cycleKey = getPayCycleKey();
+    const stdAvail = getStandardsXp(kidId, cycleKey);
+    const totalAvail = (Number(kid.xp) || 0) + stdAvail;
+    if (totalAvail < xpCost) {
+      showToast(`Need ${xpCost - totalAvail} more XP (${xpToGBP(xpCost - totalAvail)}) for this cashout.`);
+      return;
+    }
+    const fromJobs = Math.min(Number(kid.xp) || 0, xpCost);
+    const fromStandards = xpCost - fromJobs;
+    kid.xp = Math.max(0, (Number(kid.xp) || 0) - fromJobs);
+    if (fromStandards > 0) {
+      if (!kid.standardsRedeemed) kid.standardsRedeemed = {};
+      kid.standardsRedeemed[cycleKey] = (Number(kid.standardsRedeemed[cycleKey]) || 0) + fromStandards;
+    }
+    state.cashouts.unshift({
+      id: 'co_' + Date.now(),
+      kidId,
+      cashAmount,
+      xpCost,
+      status: 'pending',
+      createdAt: formatDateNice() + ' ' + new Date().toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })
+    });
+    state.history.unshift({
+      id: 'h_' + Date.now(),
+      text: `${kid.name} requested £${cashAmount.toFixed(2)} cashout (-${xpCost} XP)`,
+      time: formatDateNice()
+    });
+    recordKidActivity(kidId);
+    saveState();
+    showToast(`£${cashAmount.toFixed(2)} cashout requested! Ready for Friday cash payout.`);
+    render();
+  }
+
+  function approveClaim(claimId, bonusPct = 0) {
+    const claim = state.claims.find(c => c.id === claimId);
+    if (!claim || claim.status !== 'pending') return;
+    const baseXp = Number(claim.xp);
+    const pct = Number(bonusPct) || 0;
+    const bonusXp = pct > 0 ? Math.round((baseXp * pct / 100) / 5) * 5 : 0;
+    claim.status = 'approved';
+    claim.baseXp = baseXp;
+    claim.quality = pct > 0 ? 'excellent' : 'standard';
+    claim.xp = baseXp + bonusXp;
+    const kid = state.kids[claim.kidId];
+    const cap = getWeeklyBudgetXp();
+    const roomLeft = Math.max(0, cap - (Number(kid.xp) || 0));
+    const creditedXp = Math.min(claim.xp, roomLeft);
+    claim.xp = creditedXp;
+    kid.xp += creditedXp;
+
+    const job = state.bonusJobs.find(j => j.id === claim.jobId);
+    if (job) {
+      const cdHours = Number(job.cooldownHours || 0);
+      if (cdHours > 0) {
+        job.cooldownUntil = Date.now() + cdHours * 3600 * 1000;
+        job.lastApprovedBy = kid.name;
+      }
+      if (job.capType === 'oneoff') {
+        job.active = false;
+      }
+    }
+
+    state.history.unshift({
+      id: 'h_' + Date.now(),
+      text: `Approved ${kid.name}: ${claim.jobTitle} (+${claim.xp} XP / ${xpToGBP(claim.xp)})${bonusXp > 0 ? ` ⭐ Excellent (+${bonusXp} quality bonus)` : ''}`,
+      time: formatDateNice()
+    });
+    saveState();
+    showToast(`Approved +${claim.xp} XP for ${kid.name}${bonusXp > 0 ? ' ⭐' : ''}`);
+    render();
+  }
+
+  function unlockJobCooldownNow(jobId) {
+    const job = state.bonusJobs.find(j => j.id === jobId);
+    if (!job) return;
+    job.cooldownUntil = 0;
+    job.lastApprovedBy = '';
+    saveState();
+    showToast(`🔓 Unlocked "${job.title}" for both kids!`);
+    render();
+  }
+
+  function openRejectModal(claimId) {
+    ui.rejectModalClaimId = claimId;
+    ui.rejectReason = 'Not done properly — please redo';
+    ui.rejectCustom = '';
+    render();
+  }
+
+  function confirmRejectClaim() {
+    const claim = state.claims.find(c => c.id === ui.rejectModalClaimId);
+    if (!claim) return;
+    const finalReason = ui.rejectCustom.trim() || ui.rejectReason;
+    claim.status = 'rejected';
+    claim.reason = finalReason;
+    state.history.unshift({
+      id: 'h_' + Date.now(),
+      text: `Sent back ${state.kids[claim.kidId].name}'s "${claim.jobTitle}": ${finalReason}`,
+      time: formatDateNice()
+    });
+    ui.rejectModalClaimId = null;
+    saveState();
+    showToast('Sent back with reason — job reopened.');
+    render();
+  }
+
+  function dismissRejectedClaim(claimId) {
+    if (!canEditKidProfile(ui.profile)) {
+      showToast('Read-only view.');
+      return;
+    }
+    state.claims = state.claims.filter(c => c.id !== claimId);
+    saveState();
+    render();
+  }
+
+  function markCashoutPaid(cashoutId) {
+    const co = state.cashouts.find(c => c.id === cashoutId);
+    if (!co) return;
+    co.status = 'paid';
+    co.paidAt = formatDateNice();
+    state.history.unshift({
+      id: 'h_' + Date.now(),
+      text: `Paid £${co.cashAmount.toFixed(2)} cash to ${state.kids[co.kidId].name}`,
+      time: formatDateNice()
+    });
+    saveState();
+    showToast(`Marked £${co.cashAmount.toFixed(2)} cash paid!`);
+    render();
+  }
+
+  function markCyclePaid(kidId) {
+    const kid = state.kids[kidId];
+    if (!kid) return;
+    const xp = getTotalXp(kidId);
+    const standardsXp = getStandardsXp(kidId);
+    const jobXp = Number(kid.xp) || 0;
+    if (xp <= 0) { showToast(`${kid.name} hasn't earned anything to pay out yet.`); return; }
+    const amount = xp / 100;
+    if (!confirm(`Pay ${kid.name} ${formatGBP(amount)} (${xp} XP) in cash and reset their earnings to £0.00?`)) return;
+    if (!Array.isArray(state.payouts)) state.payouts = [];
+    state.payouts.unshift({
+      id: 'po_' + Date.now() + '_' + kidId,
+      kidId,
+      xp,
+      standardsXp,
+      jobXp,
+      amount,
+      dateStr: getTodayStr(),
+      cycleKey: getPayCycleKey()
+    });
+    kid.xp = 0;
+    if (!kid.paidCycles) kid.paidCycles = {};
+    kid.paidCycles[getPayCycleKey()] = true;
+    if (kid.standardsRedeemed) delete kid.standardsRedeemed[getPayCycleKey()];
+    ui.lastBehaviorAction = null;
+    state.history.unshift({
+      id: 'h_' + Date.now(),
+      text: `Payday: paid ${kid.name} ${formatGBP(amount)} (${xp} XP)`,
+      time: formatDateNice()
+    });
+    saveState();
+    showToast(`Paid ${kid.name} ${formatGBP(amount)} — earnings reset for the new week`);
+    render();
+  }
+
+  function buildPayoutShareText() {
+    const lines = ['TidyPay — Friday Payday'];
+    const legacy = state.cashouts.filter(c => c.status === 'pending');
+    if (legacy.length > 0) {
+      lines.push(`• Plus ${legacy.length} earlier cashout request(s) still to pay.`);
+    }
+    const pendingJobs = state.claims.filter(c => c.status === 'pending').length;
+    if (pendingJobs > 0) {
+      lines.push(`• ${pendingJobs} job(s) still waiting for approval.`);
+    }
+    return lines.join('\n');
+  }
+
+  function triggerQuickShare() {
+    const text = buildPayoutShareText();
+    if (navigator.share) {
+      navigator.share({ title: 'TidyPay Payout Reminder', text }).catch(() => {});
+    } else if (navigator.clipboard) {
+      navigator.clipboard.writeText(text).then(() => {
+        showToast('Payout summary copied — paste into WhatsApp, SMS or Messenger!');
+      }).catch(() => {
+        prompt('Copy payout reminder:', text);
+      });
+    } else {
+      prompt('Copy payout reminder:', text);
+    }
+  }
+
+  function openWhatsAppShare() {
+    const text = encodeURIComponent(buildPayoutShareText());
+    window.open(`https://wa.me/?text=${text}`, '_blank');
+  }
+
+  function openAdmin(role) {
+    ui.pendingAdminRole = role;
+    ui.pinInput = '';
+    ui.pinError = '';
+    render();
+  }
+
+  function submitAdminPin() {
+    if (ui.pinInput === state.pin) {
+      ui.adminRole = ui.pendingAdminRole;
+      ui.pendingAdminRole = null;
+      ui.adminOpen = true;
+      ui.adminTab = 'inbox';
+      ui.pinError = '';
+      render();
+      if (syncConfig.autoSync && syncConfig.workerUrl && syncConfig.familySecret) {
+        pullFromCloud(true);
+      }
+    } else {
+      ui.pinError = 'Incorrect PIN';
+      render();
+    }
+  }
+
+  const MOUNTAIN_CHECKPOINTS = [
+    { idx: 1, pts: 150,  x: 38,  y: 134, desc: 'First Routine Day Unlocked' },
+    { idx: 2, pts: 350,  x: 80,  y: 125, desc: 'Early Week Momentum' },
+    { idx: 3, pts: 550,  x: 124, y: 114, desc: 'Midweek Streak Zone' },
+    { idx: 4, pts: 750,  x: 168, y: 101, desc: 'Over Halfway to Friday' },
+    { idx: 5, pts: 950,  x: 212, y: 89,  desc: 'Final Stretch Sprint' },
+    { idx: 6, pts: 1100, x: 258, y: 77,  desc: 'Bonus Overdrive Zone' },
+    { idx: 7, pts: 1250, x: 312, y: 62,  desc: 'Weekly Reward Goal!' }
+  ];
+
+  function getPointOnMountainTrail(pts, goalPts) {
+    const safeGoal = Math.max(150, Number(goalPts) || 1250);
+    const clamped = Math.max(0, Math.min(safeGoal, Number(pts) || 0));
+    const ratio = clamped / safeGoal;
+    const scaled = ratio * (MOUNTAIN_CHECKPOINTS.length - 1);
+    const i = Math.min(MOUNTAIN_CHECKPOINTS.length - 2, Math.floor(scaled));
+    const t = scaled - i;
+    const p0 = MOUNTAIN_CHECKPOINTS[i];
+    const p1 = MOUNTAIN_CHECKPOINTS[i + 1];
+    return {
+      x: p0.x + (p1.x - p0.x) * t,
+      y: p0.y + (p1.y - p0.y) * t,
+      cpReached: MOUNTAIN_CHECKPOINTS.filter(cp => clamped >= cp.pts).length
+    };
+  }
+
+  function buildMountainStageSVG(solar, kidId, xp, goalXp, potMain, potSub) {
+    const pal = getSkyThemePalette(solar.phase);
+    const goal = Math.max(150, Number(goalXp) || 500);
+    const pos = getPointOnMountainTrail(xp, goal);
+    const accent = kidId === 'connie' ? '#d97706' : '#0284c7';
+    const pin = { cx: pos.x, cy: pos.y - 34, stemX: pos.x, stemY: pos.y };
+
+    const fullPath = `M ${MOUNTAIN_CHECKPOINTS[0].x} ${MOUNTAIN_CHECKPOINTS[0].y} ` +
+      MOUNTAIN_CHECKPOINTS.slice(1).map(p => `L ${p.x} ${p.y}`).join(' ');
+
+    const activeNodes = MOUNTAIN_CHECKPOINTS.filter(cp => cp.x <= pos.x);
+    let activePath = `M ${MOUNTAIN_CHECKPOINTS[0].x} ${MOUNTAIN_CHECKPOINTS[0].y}`;
+    activeNodes.slice(1).forEach(p => { activePath += ` L ${p.x} ${p.y}`; });
+    activePath += ` L ${pos.x.toFixed(1)} ${pos.y.toFixed(1)}`;
+
+    const stars = [
+      [28, 22, 1.3, 3.2, 0.1], [64, 15, 1.0, 4.1, 1.2], [108, 28, 1.5, 3.6, 0.5],
+      [152, 16, 1.1, 4.8, 2.0], [198, 24, 1.4, 3.4, 0.8], [242, 14, 1.2, 4.3, 1.6],
+      [282, 22, 1.6, 3.0, 0.3], [48, 46, 0.9, 4.5, 1.9], [134, 48, 1.1, 3.9, 1.1],
+      [218, 42, 1.0, 4.2, 2.4], [268, 46, 1.2, 3.5, 0.7], [344, 28, 1.1, 4.0, 1.4]
+    ];
+
+    const starMarkup = solar.starOpacity > 0.05 ? stars.map(([sx, sy, sr, dur, del]) => `
+      <circle cx="${sx}" cy="${sy}" r="${sr}" fill="#ffffff" opacity="${solar.starOpacity}">
+        <animate attributeName="opacity" values="${(solar.starOpacity * 0.25).toFixed(2)};${solar.starOpacity.toFixed(2)};${(solar.starOpacity * 0.25).toFixed(2)}" dur="${dur}s" begin="${del}s" repeatCount="indefinite" />
+      </circle>
+    `).join('') : '';
+
+    const raysMarkup = pal.showRays ? `
+      <g class="sun-rays">
+        <polygon points="318,34 210,168 255,168" fill="url(#rayGrad)"/>
+        <polygon points="318,34 265,168 305,168" fill="url(#rayGrad)"/>
+      </g>
+    ` : '';
+
+    const nodesMarkup = MOUNTAIN_CHECKPOINTS.map(cp => {
+      const cpXp = Math.round(goal * cp.pts / 1250);
+      const reached = xp >= cpXp;
+      return `
+        <g style="cursor:pointer;" onclick="window._act('inspectCheckpoint','${kidId}',${cp.idx})">
+          <circle cx="${cp.x}" cy="${cp.y}" r="8" fill="${reached ? '#10b981' : pal.nodeIdleFill}" stroke="${reached ? '#059669' : pal.nodeIdleStroke}" stroke-width="1.6"/>
+          ${reached
+            ? `<path d="M ${cp.x - 3.2} ${cp.y + 0.2} L ${cp.x - 1} ${cp.y + 2.5} L ${cp.x + 3.5} ${cp.y - 2.3}" stroke="#ffffff" stroke-width="1.8" fill="none" stroke-linecap="round" stroke-linejoin="round"/>`
+            : `<text x="${cp.x}" y="${cp.y + 3}" text-anchor="middle" font-size="8" font-weight="800" fill="${pal.nodeText}">${cp.idx}</text>`
+          }
+          <text x="${cp.x}" y="${cp.y + 18}" text-anchor="middle" font-size="8" font-weight="800" fill="${pal.labelText}">${cpXp}</text>
+        </g>
+      `;
+    }).join('');
+
+    const imgHref = state.kids[kidId].profilePhoto || makeInitialAvatar(state.kids[kidId].name, state.kids[kidId].avatarColor);
+
+    return `
+      <div class="mountain-stage">
+        <svg class="mountain-svg" viewBox="0 0 360 168" preserveAspectRatio="none">
+          <defs>
+            <linearGradient id="skyGrad" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stop-color="${pal.skyTop}"/>
+              <stop offset="55%" stop-color="${pal.skyMid}"/>
+              <stop offset="100%" stop-color="${pal.skyHorizon}"/>
+            </linearGradient>
+            <linearGradient id="trailActiveGrad" x1="0" y1="0" x2="1" y2="0">
+              <stop offset="0%" stop-color="#10b981"/>
+              <stop offset="65%" stop-color="#38bdf8"/>
+              <stop offset="100%" stop-color="#fbbf24"/>
+            </linearGradient>
+            <radialGradient id="trophyGlow" cx="50%" cy="50%" r="50%">
+              <stop offset="0%" stop-color="rgba(251, 191, 36, 0.55)"/>
+              <stop offset="60%" stop-color="rgba(251, 191, 36, 0.14)"/>
+              <stop offset="100%" stop-color="rgba(251, 191, 36, 0)"/>
+            </radialGradient>
+            <linearGradient id="rayGrad" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stop-color="rgba(253, 230, 138, 0.24)"/>
+              <stop offset="100%" stop-color="rgba(253, 230, 138, 0)"/>
+            </linearGradient>
+            <clipPath id="clipKidPin">
+              <circle cx="${pin.cx}" cy="${pin.cy}" r="13.5"/>
+            </clipPath>
+          </defs>
+
+          <rect width="360" height="168" fill="url(#skyGrad)"/>
+          ${starMarkup}
+          ${raysMarkup}
+
+          <path d="M 0 132 L 58 76 L 114 114 L 182 58 L 246 102 L 316 48 L 360 82 L 360 168 L 0 168 Z" fill="${pal.mtnFar}"/>
+          <path d="M 182 58 L 246 102 L 316 48 L 360 82" fill="none" stroke="${pal.ridgeHighlight}" stroke-width="1"/>
+
+          <g class="mist-layer">
+            <ellipse cx="110" cy="112" rx="95" ry="12" fill="${pal.mistColor}"/>
+            <ellipse cx="255" cy="96" rx="105" ry="14" fill="${pal.mistColor}"/>
+          </g>
+
+          <path d="M 0 144 L 74 96 L 146 126 L 222 78 L 296 112 L 360 72 L 360 168 L 0 168 Z" fill="${pal.mtnMid}"/>
+          <path d="M 0 154 L 96 122 L 194 136 L 288 94 L 360 116 L 360 168 L 0 168 Z" fill="${pal.mtnNear}"/>
+
+          <circle class="trophy-aura" cx="318" cy="34" r="30" fill="url(#trophyGlow)"/>

@@ -1,0 +1,323 @@
+    else if (action === 'closeConfirmClaim') {
+      ui.confirmClaimJobId = null;
+      render();
+    }
+    else if (action === 'confirmClaimJob') {
+      const jobId = ui.confirmClaimJobId;
+      ui.confirmClaimJobId = null;
+      if (jobId) claimBonusJob(ui.profile, jobId);
+    }
+    else if (action === 'claimJob') { claimBonusJob(ui.profile, a); }
+    else if (action === 'redeemCash') { redeemCash(ui.profile, Number(a), Number(b)); }
+    else if (action === 'setCustomCashType') { ui.customCashType = a; render(); }
+    else if (action === 'pickCustomVoucher') { ui.customVoucher = a; render(); }
+    else if (action === 'typeCustomVoucherOther') { ui.customVoucherOther = a; }
+    else if (action === 'typeCustomCashAmount') { ui.customCashAmount = a; }
+    else if (action === 'submitCustomCashout') {
+      if (!canEditKidProfile(ui.profile)) { showToast('Read-only view.'); return; }
+      const gate = getStandardsGateStatus(ui.profile, getPayCycleKey());
+      if (!gate.unlocked) { showToast(`Complete ${gate.required}/7 days of Daily Standards to unlock cashouts.`); return; }
+      const cashVal = parseFloat(ui.customCashAmount);
+      if (isNaN(cashVal) || cashVal <= 0) { showToast('Enter a valid amount (£).'); return; }
+      const xpCost = Math.round(cashVal * 100);
+      const kid = state.kids[ui.profile];
+      const avail = getTotalXp(ui.profile);
+      if (avail < xpCost) { showToast(`You only have ${xpToGBP(avail)} available.`); return; }
+      const isVoucher = ui.customCashType === 'voucher';
+      const voucherName = ui.customVoucher === 'Other' ? ((ui.customVoucherOther || '').trim() || 'Custom Gift') : ui.customVoucher;
+      const reqLabel = isVoucher ? `${voucherName} Voucher` : 'Custom Cash';
+      kid.xp = Math.max(0, (Number(kid.xp) || 0) - xpCost);
+      state.cashouts.unshift({
+        id: 'co_' + Date.now(),
+        kidId: ui.profile,
+        cashAmount: cashVal,
+        xpCost,
+        label: reqLabel,
+        status: 'pending',
+        createdAt: formatDateNice() + ' ' + new Date().toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })
+      });
+      state.history.unshift({
+        id: 'h_' + Date.now(),
+        text: `${kid.name} requested £${cashVal.toFixed(2)} (${reqLabel})`,
+        time: formatDateNice()
+      });
+      recordKidActivity(ui.profile);
+      ui.customVoucherOther = '';
+      saveState();
+      showToast(`Requested £${cashVal.toFixed(2)} ${reqLabel}!`);
+      render();
+    }
+    else if (action === 'typeGoalName') { ui.goalName = a; }
+    else if (action === 'typeGoalTarget') { ui.goalTarget = a; }
+    else if (action === 'saveSavingsGoal') {
+      if (!canEditKidProfile(ui.profile)) { showToast('Read-only view.'); return; }
+      const name = (ui.goalName || '').trim();
+      const target = parseFloat(ui.goalTarget);
+      if (!name || isNaN(target) || target <= 0) { showToast('Enter a goal name and target (£).'); return; }
+      state.kids[ui.profile].savingsGoal = { name, targetXp: Math.round(target * 100) };
+      saveState();
+      showToast(`🎯 Savings goal set: ${name} (£${target.toFixed(2)})`);
+      render();
+    }
+    else if (action === 'clearSavingsGoal') {
+      if (!canEditKidProfile(ui.profile)) { showToast('Read-only view.'); return; }
+      const g = state.kids[ui.profile].savingsGoal;
+      if (g) {
+        ui.goalName = g.name || '';
+        ui.goalTarget = String((Number(g.targetXp) || 2500) / 100);
+      }
+      state.kids[ui.profile].savingsGoal = null;
+      saveState();
+      render();
+    }
+    else if (action === 'dismissRejected') { dismissRejectedClaim(a); }
+    else if (action === 'dismissBehavNotice') {
+      if (!canEditKidProfile(ui.profile)) { showToast('Read-only view.'); return; }
+      state.behaviorNotices = (state.behaviorNotices || []).filter(n => n.id !== a);
+      saveState();
+      render();
+    }
+    else if (action === 'setSkyOverride') {
+      state.skyOverride = a || 'auto';
+      saveState();
+      showToast(`Sky theme: ${state.skyOverride.toUpperCase()}`);
+      render();
+    }
+    else if (action === 'setDeviceOwner') {
+      deviceOwner = a;
+      saveDeviceOwner(a);
+      if (state.kids[a]) ui.profile = a;
+      showToast(a === 'shared' ? 'Phone set to Shared / Admin mode' : `📱 Phone assigned to ${state.kids[a].name}`);
+      render();
+    }
+    else if (action === 'setKidAvatar') {
+      if (!canEditKidProfile(a)) { showToast('You can only change your own icon.'); return; }
+      if (state.kids[a]) {
+        state.kids[a].avatar = b;
+        saveState();
+        showToast(`Icon updated to ${b}`);
+        render();
+      }
+    }
+    else if (action === 'inspectMapKid') {
+      const kid = state.kids[a];
+      if (!kid) return;
+      const ck = getPayCycleKey();
+      const wk = state.claims.filter(c => c.kidId === a && c.status === 'approved' && c.cycleKey === ck);
+      const wkXp = wk.reduce((s, c) => s + (Number(c.xp) || 0), 0);
+      const best = getPersonalBestXp(a);
+      ui.selectedMapInfo = {
+        title: `${kid.avatar} ${escHtml(kid.name)} — ${xpToGBP(getTotalXp(a))} earned so far`,
+        detail: `Standards: ${getStandardsXp(a)} XP · ${wk.length} job(s) approved this week (+${wkXp} XP) · Total: ${getTotalXp(a)} XP${best > 0 ? ` · Best week: ${xpToGBP(best)}` : ''}`
+      };
+      render();
+    }
+    else if (action === 'inspectCheckpoint') {
+      const cpIdx = Number(b);
+      const thresholds = [150, 350, 550, 750, 950, 1100, 1250];
+      const goal = getPersonalTargetXp(a);
+      const reqPts = Math.round(goal * (thresholds[cpIdx - 1] || 1250) / 1250);
+      const name = state.kids[a].name;
+      const xp = getTotalXp(a);
+      ui.selectedMapInfo = {
+        title: `${escHtml(name)} — Checkpoint ${cpIdx}/7 (${reqPts} XP)`,
+        detail: xp >= reqPts
+          ? `Reached! ${escHtml(name)} has earned ${xp} XP so far.`
+          : `${reqPts - xp} more XP to reach this checkpoint (${xp}/${reqPts} XP).`
+      };
+      render();
+    }
+    else if (action === 'closeMapInfo') {
+      ui.selectedMapInfo = null;
+      render();
+    }
+    else if (action === 'openIssueModal') {
+      ui.issueModalOpen = true;
+      ui.issueTargetKid = getKidIds()[0] || '';
+      ui.issueTitle = 'Mess / Rule Issue';
+      ui.issueNotes = '';
+      ui.issueXpPenalty = 25;
+      ui.issueForfeitAllowance = false;
+      ui.issuePhotos = [];
+      render();
+    }
+    else if (action === 'closeIssueModal') { ui.issueModalOpen = false; render(); }
+    else if (action === 'pickIssueKid') { ui.issueTargetKid = a; render(); }
+    else if (action === 'pickIssuePreset') { ui.issueTitle = a; render(); }
+    else if (action === 'typeIssueTitle') { ui.issueTitle = a; }
+    else if (action === 'typeIssueNotes') { ui.issueNotes = a; }
+    else if (action === 'pickIssueXp') { ui.issueXpPenalty = Number(a); render(); }
+    else if (action === 'typeIssueXp') { ui.issueXpPenalty = Number(a); }
+    else if (action === 'toggleIssueForfeit') { ui.issueForfeitAllowance = Boolean(a); }
+    else if (action === 'removeIssuePhoto') {
+      ui.issuePhotos.splice(Number(a), 1);
+      render();
+    }
+    else if (action === 'openRawLightbox') {
+      ui.lightboxSrc = ui.issuePhotos[Number(a)] || null;
+      render();
+    }
+    else if (action === 'openIssueLightbox') {
+      const iss = (state.issueLogs || []).find(i => i.id === a);
+      if (iss && iss.photos && iss.photos[Number(b)]) {
+        ui.lightboxSrc = iss.photos[Number(b)];
+        render();
+      }
+    }
+    else if (action === 'submitIssueLog') { submitIssueLog(); }
+    else if (action === 'submitAppeal') { submitChildAppeal(a); }
+    else if (action === 'resolveAppeal') { resolveIssueAppeal(a, Number(b) === 1); }
+    else if (action === 'openSpotModal') {
+      ui.spotModalOpen = true;
+      ui.spotTargetKid = getKidIds()[0] || '';
+      ui.spotRoom = 'Bedroom';
+      ui.spotCustomRoom = '';
+      render();
+    }
+    else if (action === 'closeSpotModal') { ui.spotModalOpen = false; render(); }
+    else if (action === 'pickSpotKid') { ui.spotTargetKid = a; render(); }
+    else if (action === 'pickSpotRoom') { ui.spotRoom = a; render(); }
+    else if (action === 'typeSpotCustom') { ui.spotCustomRoom = a; }
+    else if (action === 'sendSpotRequest') { sendSpotCheckRequest(); }
+    else if (action === 'removeStagedPhoto') {
+      if (ui.stagedSpotPhotos[a]) {
+        ui.stagedSpotPhotos[a].splice(Number(b), 1);
+        render();
+      }
+    }
+    else if (action === 'submitSpotPhotos') { submitSpotCheckPhotos(a); }
+    else if (action === 'openLightbox') {
+      const arr = ui.stagedSpotPhotos[a] || [];
+      ui.lightboxSrc = arr[Number(b)] || null;
+      render();
+    }
+    else if (action === 'openAdminLightbox') {
+      const sc = state.spotChecks.find(s => s.id === a);
+      ui.lightboxSrc = (sc && sc.photos && sc.photos[Number(b)]) || null;
+      render();
+    }
+    else if (action === 'openProfilePhotoPicker') {
+      if (!state.kids[a]) return;
+      if (deviceOwner !== 'shared' && deviceOwner !== a) {
+        showToast(`Only ${state.kids[a].name} can update their own profile photo on their phone.`);
+        return;
+      }
+      const inp = document.getElementById('profilePhotoFileInput');
+      if (inp) {
+        inp.value = '';
+        inp.onchange = function() { window._handleKidProfilePhoto(a, inp); };
+        inp.click();
+      }
+    }
+    else if (action === 'closeProfilePhotoPicker') { ui.profilePhotoPickerKidId = null; render(); }
+    else if (action === 'openLightboxDirect') {
+      const todayStr = getTodayStr();
+      const jobId = a;
+      const slot = b || 'before';
+      const jpKey = `${ui.profile}_${todayStr}_${jobId}`;
+      const jp = state.jobProofs && state.jobProofs[jpKey];
+      const src = jp && jp[slot];
+      if (src) { ui.lightboxSrc = src; render(); }
+    }
+    else if (action === 'openJobProofLightbox') {
+      const jp = state.jobProofs && state.jobProofs[a];
+      const src = jp && jp[b || 'before'];
+      if (src) { ui.lightboxSrc = src; render(); }
+    }
+    else if (action === 'closeLightbox') { ui.lightboxSrc = null; render(); }
+    else if (action === 'passSpot') { passSpotCheck(a); }
+    else if (action === 'cancelSpot') {
+      state.spotChecks = state.spotChecks.filter(s => s.id !== a);
+      saveState();
+      render();
+    }
+    else if (action === 'openSpotReject') {
+      ui.spotRejectId = a;
+      ui.spotRejectNote = 'Floor / bed still messy — redo & retake photos';
+      render();
+    }
+    else if (action === 'closeSpotReject') { ui.spotRejectId = null; render(); }
+    else if (action === 'pickSpotRejectNote') { ui.spotRejectNote = a; render(); }
+    else if (action === 'typeSpotRejectNote') { ui.spotRejectNote = a; }
+    else if (action === 'confirmSpotReject') { confirmSpotSendBack(); }
+    else if (action === 'pickBehavKid') { ui.behavTargetKid = a; render(); }
+    else if (action === 'tapBehavior') {
+      const preset = (state.behaviorPresets || []).find(p => p.id === a);
+      if (preset) applyBehaviorXp(ui.behavTargetKid, preset.xp, preset.label, preset.icon || '⭐');
+    }
+    else if (action === 'quickCustomBehav') {
+      const noteEl = document.getElementById('quickBehavNote');
+      const amtEl = document.getElementById('quickBehavAmt');
+      const rawAmt = Math.abs(parseInt(amtEl.value, 10) || 25);
+      const delta = Number(a) > 0 ? rawAmt : -rawAmt;
+      const reason = (noteEl.value || '').trim() || (delta > 0 ? 'Quick behaviour bonus' : 'Quick behaviour deduction');
+      noteEl.value = '';
+      applyBehaviorXp(ui.behavTargetKid, delta, reason, delta > 0 ? '🌟' : '⚠️');
+    }
+    else if (action === 'undoBehavior') { undoLastBehavior(); }
+    else if (action === 'addBehavPreset') {
+      const icon = document.getElementById('newBpIcon').value.trim() || '⭐';
+      const xp = parseInt(document.getElementById('newBpXp').value, 10) || 0;
+      const label = document.getElementById('newBpLabel').value.trim();
+      if (!label || !xp) { showToast('Enter a label and non-zero XP amount.'); return; }
+      if (!Array.isArray(state.behaviorPresets)) state.behaviorPresets = [];
+      state.behaviorPresets.push({ id: 'bp_' + Date.now(), icon, label, xp });
+      saveState();
+      showToast('Behaviour button added!');
+      render();
+    }
+    else if (action === 'deleteBehavPreset') {
+      state.behaviorPresets = (state.behaviorPresets || []).filter(p => p.id !== a);
+      saveState();
+      render();
+    }
+    else if (action === 'openAdmin') { openAdmin(a); }
+    else if (action === 'closePin') { ui.pendingAdminRole = null; render(); }
+    else if (action === 'pinType') {
+      ui.pinInput = a;
+      if (a === state.pin) {
+        submitAdminPin();
+      }
+    }
+    else if (action === 'submitPin') { submitAdminPin(); }
+    else if (action === 'closeAdmin') { ui.adminOpen = false; render(); }
+    else if (action === 'setAdminTab') { ui.adminTab = a; render(); }
+    else if (action === 'approveClaim') { approveClaim(a, Number(b) || 0); }
+    else if (action === 'openReject') { openRejectModal(a); }
+    else if (action === 'closeReject') { ui.rejectModalClaimId = null; render(); }
+    else if (action === 'pickReason') { ui.rejectReason = a; ui.rejectCustom = ''; render(); }
+    else if (action === 'customReason') { ui.rejectCustom = a; }
+    else if (action === 'confirmReject') { confirmRejectClaim(); }
+    else if (action === 'markCashoutPaid') { markCashoutPaid(a); }
+    else if (action === 'refundCashout') {
+      const idx = (state.cashouts || []).findIndex(c => c.id === a);
+      if (idx === -1) return;
+      const co = state.cashouts[idx];
+      if (co.status === 'pending' && state.kids[co.kidId]) {
+        state.kids[co.kidId].xp = (Number(state.kids[co.kidId].xp) || 0) + (Number(co.xpCost) || Math.round((Number(co.cashAmount) || 0) * 100));
+        state.history.unshift({
+          id: 'h_' + Date.now(),
+          text: `Refunded £${Number(co.cashAmount || 0).toFixed(2)} request for ${state.kids[co.kidId].name}`,
+          time: formatDateNice()
+        });
+      }
+      state.cashouts.splice(idx, 1);
+      saveState();
+      showToast('Request rejected & balance refunded.');
+      render();
+    }
+    else if (action === 'moveToGoalVault') {
+      if (!canEditKidProfile(ui.profile)) { showToast('Read-only view.'); return; }
+      const kid = state.kids[ui.profile];
+      const amtXp = Math.min(Number(a) || 100, Number(kid.xp) || 0);
+      if (amtXp <= 0) { showToast('No spendable balance to lock.'); return; }
+      kid.xp -= amtXp;
+      kid.savedGoalXp = (Number(kid.savedGoalXp) || 0) + amtXp;
+      saveState();
+      showToast(`🏦 Locked ${xpToGBP(amtXp)} in Savings Vault.`);
+      render();
+    }
+    else if (action === 'withdrawFromGoalVault') {
+      if (!canEditKidProfile(ui.profile)) { showToast('Read-only view.'); return; }
+      const kid = state.kids[ui.profile];
+      const amtXp = Math.min(Number(a) || 100, Number(kid.savedGoalXp) || 0);

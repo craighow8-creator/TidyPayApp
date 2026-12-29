@@ -1,0 +1,285 @@
+    const colors = [
+      { label: 'Blue', hex: '#1769D2' },
+      { label: 'Amber', hex: '#D97706' },
+      { label: 'Green', hex: '#16A477' },
+      { label: 'Purple', hex: '#6D28D9' },
+      { label: 'Rose', hex: '#E11D48' },
+      { label: 'Navy', hex: '#0B2559' }
+    ];
+    return `
+      <div class="modal-backdrop" onclick="window._act('closeAddChildModal')">
+        <div class="modal-box" onclick="event.stopPropagation()">
+          <h3>${ui.editingChildId ? 'Edit Child' : 'Add Child'}</h3>
+          <p style="font-size:12px;color:var(--muted);margin:0 0 12px;">Create a new profile with its own balance, daily standards, and job history.</p>
+          <div class="field">
+            <label>Name</label>
+            <input type="text" id="addChildNameInput" placeholder="e.g. Sam" value="${escHtml(ui.addChildName || '')}" oninput="window._act('typeAddChildName', this.value)" onkeydown="if(event.key==='Enter')window._act('confirmAddChild')">
+          </div>
+          <div class="field">
+            <label>Date of Birth <span style="font-weight:400;color:var(--muted);">(optional)</span></label>
+            <input type="date" id="addChildDobInput" value="${escHtml(ui.addChildDob || '')}" onchange="window._act('typeAddChildDob', this.value)" style="width:100%;background:var(--surface);border:1px solid var(--border);color:var(--text);border-radius:12px;padding:10px 12px;font-size:14px;font-family:inherit;">
+            <div style="font-size:11px;color:var(--muted);margin-top:4px;">Used only for age info and birthday reminders. Kept on this phone only — not uploaded to the cloud.</div>
+          </div>
+          <div class="field">
+            <label>Profile Colour</label>
+            <div style="display:grid;grid-template-columns:repeat(6,1fr);gap:8px;margin-top:4px;">
+              ${colors.map(c => `
+                <button type="button" title="${c.label}" onclick="window._act('pickAddChildColor','${c.hex}')" style="height:36px;border-radius:10px;border:${ui.addChildColor === c.hex ? '2.5px solid var(--text)' : '1.5px solid var(--border)'};background:${c.hex};cursor:pointer;display:grid;place-items:center;color:#fff;font-size:13px;font-weight:800;">
+                  ${ui.addChildColor === c.hex ? '✓' : ''}
+                </button>
+              `).join('')}
+            </div>
+          </div>
+          <div style="display:flex;gap:8px;margin-top:14px;">
+            <button type="button" class="btn btn-block" onclick="window._act('closeAddChildModal')">Cancel</button>
+            <button type="button" class="btn btn-primary btn-block" onclick="window._act('confirmAddChild')">${ui.editingChildId ? 'Save Changes' : 'Add Child'}</button>
+          </div>
+        </div>
+      </div>
+    `;
+  }
+
+  function renderRelinkModal() {
+    if (!ui.relinkModalOpen) return '';
+    const kidIds = getKidIds();
+    return `
+      <div class="modal-backdrop" onclick="window._act('closeRelinkModal')">
+        <div class="modal-box" onclick="event.stopPropagation()">
+          <h3>🔄 Reset &amp; Re-link Device</h3>
+          <p style="font-size:12px;color:var(--muted);margin:0 0 12px;">Use this if a phone was cleared or you are setting up a new handset.</p>
+          <div class="field">
+            <label>1. Who uses this phone?</label>
+            <div class="kid-select-grid" style="grid-template-columns:repeat(auto-fit,minmax(100px,1fr));margin-bottom:8px;">
+              ${kidIds.map(id => `
+                <button class="kid-choice ${ui.relinkOwner === id ? 'selected' : ''}" onclick="window._act('pickRelinkOwner','${id}')">${escHtml(state.kids[id].avatar || '👤')} ${escHtml(state.kids[id].name)}</button>
+              `).join('')}
+              <button class="kid-choice ${ui.relinkOwner === 'shared' ? 'selected' : ''}" onclick="window._act('pickRelinkOwner','shared')">🏠 Shared / Admin</button>
+            </div>
+          </div>
+          <div class="field">
+            <label>2. Family Secret (FAMILY_SECRET)</label>
+            <input type="text" placeholder="Paste your family secret..." value="${escHtml(ui.relinkSecret)}" oninput="window._act('typeRelinkSecret', this.value)">
+          </div>
+          <div style="padding:10px 12px;border-radius:12px;background:var(--amber-soft);border:1px solid rgba(229,161,58,0.35);font-size:12px;color:#92400E;margin:6px 0 10px;line-height:1.38;">
+            <strong>Tip before you pull or reset:</strong> Save a backup copy of your family's scores and chores to this phone first, just in case.
+            <button type="button" class="btn btn-sm" style="margin-top:6px;background:#fff;border-color:rgba(146,64,14,0.25);color:#92400E;" onclick="window._act('downloadSafetyBackup')">Save Backup Copy First</button>
+          </div>
+          <label style="display:flex;align-items:center;gap:8px;font-size:12px;font-weight:700;color:var(--text);margin:6px 0 14px;cursor:pointer;">
+            <input type="checkbox" ${ui.relinkWipeLocal ? 'checked' : ''} onchange="window._act('toggleRelinkWipe', this.checked)" style="width:16px;height:16px;">
+            <span>Clear old data on this phone before pulling from cloud</span>
+          </label>
+          <div style="display:flex;gap:8px;">
+            <button class="btn btn-block" onclick="window._act('closeRelinkModal')">Cancel</button>
+            <button class="btn btn-green btn-block" onclick="window._act('confirmRelinkDevice')">Save &amp; Pull Now</button>
+          </div>
+        </div>
+      </div>
+    `;
+  }
+
+  function addChildProfile() {
+    const rawName = (ui.addChildName || '').trim();
+    if (!rawName) { showToast('Enter a child name first.'); return; }
+    const color = ui.addChildColor || '#1769D2';
+    if (ui.editingChildId && state.kids[ui.editingChildId]) {
+      const id = ui.editingChildId;
+      state.kids[id].name = rawName;
+      state.kids[id].avatar = rawName.charAt(0).toUpperCase();
+      state.kids[id].avatarColor = color;
+      saveLocalDob(id, ui.addChildDob || '');
+      state.history.unshift({
+        id: 'h_' + Date.now(),
+        text: `Updated child profile: ${rawName}`,
+        time: formatDateNice()
+      });
+      ui.addChildModalOpen = false;
+      ui.editingChildId = null;
+      ui.addChildName = '';
+      ui.addChildDob = '';
+      saveState();
+      showToast(`Updated ${rawName}`);
+      render();
+      return;
+    }
+    let id = rawName.toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '');
+    if (!id) id = 'kid_' + Date.now();
+    if (state.kids[id]) id = id + '_' + Math.floor(Math.random() * 100);
+    state.kids[id] = {
+      id,
+      name: rawName,
+      avatar: rawName.charAt(0).toUpperCase(),
+      avatarColor: color,
+      profilePhoto: '',
+      xp: 0,
+      createdAt: getTodayStr(),
+      lastActiveAt: null,
+      lastActiveDate: null,
+      paidCycles: {}
+    };
+    state.history.unshift({
+      id: 'h_' + Date.now(),
+      text: `Added new child profile: ${rawName}`,
+      time: formatDateNice()
+    });
+    if (ui.addChildDob) saveLocalDob(id, ui.addChildDob);
+    ui.addChildModalOpen = false;
+    ui.editingChildId = null;
+    ui.addChildName = '';
+    ui.addChildDob = '';
+    saveState();
+    showToast(`Added ${rawName}`);
+    render();
+  }
+
+  window._act = function(action, a, b) {
+    if (action === 'setProfile') { ui.profile = a; render(); }
+    else if (action === 'setKidTab') { ui.kidTab = a; window.scrollTo(0, 0); render(); }
+    else if (action === 'jumpToStandards') {
+      ui.kidTab = 'routine';
+      window.scrollTo(0, 0);
+      render();
+    }
+    else if (action === 'openHistory') {
+      const focus = (a && a <= getTodayStr()) ? a : getTodayStr();
+      ui.historyOpen = true;
+      ui.historySelectedDate = focus;
+      ui.historyMonth = focus.slice(0, 7);
+      ui.historyResetScroll = true;
+      render();
+    }
+    else if (action === 'closeHistory') { ui.historyOpen = false; ui.historySelectedDate = null; ui.historyMonth = null; render(); }
+    else if (action === 'openEarnings') { ui.earningsOpen = true; render(); }
+    else if (action === 'closeEarnings') { ui.earningsOpen = false; render(); }
+    else if (action === 'setEarnFilter') { ui.earningsFilter = a || 'all'; render(); }
+    else if (action === 'setJobFilter') { ui.jobFilter = a || 'all'; render(); }
+    else if (action === 'setWalletFilter') { ui.walletFilter = a || 'week'; render(); }
+    else if (action === 'goToEarnJobs') { ui.earningsOpen = false; ui.kidTab = 'jobs'; window.scrollTo(0, 0); render(); }
+    else if (action === 'selectHistoryDay') { ui.historySelectedDate = a; render(); }
+    else if (action === 'historyPrevMonth') {
+      const [y, m] = (ui.historyMonth || getTodayStr().slice(0, 7)).split('-').map(Number);
+      const d = new Date(y, m - 2, 1);
+      ui.historyMonth = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+      ui.historySelectedDate = null;
+      render();
+    }
+    else if (action === 'historyNextMonth') {
+      const curM = getTodayStr().slice(0, 7);
+      const [y, m] = (ui.historyMonth || curM).split('-').map(Number);
+      const d = new Date(y, m, 1);
+      const nextM = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+      ui.historyMonth = nextM > curM ? curM : nextM;
+      ui.historySelectedDate = ui.historyMonth === curM ? getTodayStr() : null;
+      render();
+    }
+    else if (action === 'historyThisMonth') {
+      ui.historyMonth = getTodayStr().slice(0, 7);
+      ui.historySelectedDate = getTodayStr();
+      render();
+    }
+    else if (action === 'historyPrevWeek') {
+      const d = parseLocalDateStr(ui.historyWeekKey || getPayCycleKey());
+      d.setDate(d.getDate() - 7);
+      ui.historyWeekKey = toLocalDateStr(d); ui.historyFocusDate = null; ui.historyResetScroll = true; render();
+    }
+    else if (action === 'historyNextWeek') {
+      const d = parseLocalDateStr(ui.historyWeekKey || getPayCycleKey());
+      d.setDate(d.getDate() + 7);
+      const next = toLocalDateStr(d);
+      ui.historyWeekKey = next > getPayCycleKey() ? getPayCycleKey() : next; ui.historyFocusDate = null; ui.historyResetScroll = true; render();
+    }
+    else if (action === 'historyThisWeek') { ui.historyWeekKey = getPayCycleKey(); ui.historyFocusDate = null; ui.historyResetScroll = true; render(); }
+    else if (action === 'openHistoryProof') {
+      const rec = state.dailyProgress[a] && state.dailyProgress[a][ui.profile];
+      const raw = rec && rec.taskProofs && rec.taskProofs[b];
+      const srcImg = Array.isArray(raw) ? raw[0] : raw;
+      if (srcImg) { ui.lightboxSrc = srcImg; render(); }
+    }
+    else if (action === 'toggleHelpGuide') { ui.showHelpGuide = !ui.showHelpGuide; render(); }
+    else if (action === 'toggleInfo') {
+      const rt = state.routineTasks.find(t => t.id === a);
+      const canViewRt = canEditKidProfile(ui.profile) || Boolean(rt && rt.sharedTeam);
+      if (rt && !canViewRt) return;
+      ui.openInfoIds[a] = !ui.openInfoIds[a];
+      render();
+    }
+    else if (action === 'toggleTask') { toggleRoutineTask(ui.profile, a); }
+    else if (action === 'openTaskProof') {
+      const rec = ensureDayRecord(getTodayStr(), ui.profile);
+      const raw = rec.taskProofs && rec.taskProofs[a];
+      const src = Array.isArray(raw) ? raw[0] : raw;
+      if (src) { ui.lightboxSrc = src; render(); }
+    }
+    else if (action === 'openChildAudit') { ui.auditKidId = a; ui.auditTab = 'routine'; ui.auditDateStr = getTodayStr(); render(); }
+    else if (action === 'closeChildAudit') { ui.auditKidId = null; ui.flagTaskModal = null; ui.auditDateStr = null; render(); }
+    else if (action === 'setAuditTab') { ui.auditTab = a; render(); }
+    else if (action === 'selectAuditDay') { ui.auditDateStr = a; render(); }
+    else if (action === 'openAuditProof') {
+      const rec = ensureDayRecord(ui.auditDateStr || getTodayStr(), a);
+      const srcImg = rec.taskProofs && rec.taskProofs[b];
+      if (srcImg) { ui.lightboxSrc = srcImg; render(); }
+    }
+    else if (action === 'openFlagTaskModal') {
+      ui.flagTaskModal = { kidId: a, taskId: b, dateStr: ui.auditDateStr || getTodayStr() };
+      ui.flagTaskNote = 'Not done properly — please redo';
+      ui.flagTaskFixWhat = '';
+      ui.flagTaskRequirePhoto = false;
+      render();
+    }
+    else if (action === 'closeFlagTaskModal') { ui.flagTaskModal = null; render(); }
+    else if (action === 'pickFlagTaskNote') { ui.flagTaskNote = a; render(); }
+    else if (action === 'typeFlagTaskNote') { ui.flagTaskNote = a; }
+    else if (action === 'typeFlagTaskFixWhat') { ui.flagTaskFixWhat = a; }
+    else if (action === 'toggleFlagRequirePhoto') { ui.flagTaskRequirePhoto = Boolean(a); }
+    else if (action === 'confirmFlagTask') {
+      if (ui.flagTaskModal) {
+        const { kidId, taskId, dateStr } = ui.flagTaskModal;
+        const base = (ui.flagTaskNote || '').trim();
+        const fix = (ui.flagTaskFixWhat || '').trim();
+        const parts = [];
+        if (base) parts.push(base);
+        if (fix) parts.push('Fix: ' + fix);
+        if (ui.flagTaskRequirePhoto) parts.push('(Please upload a fresh photo)');
+        const combinedNote = parts.join(' · ') || 'Please redo and check the steps';
+        ui.flagTaskModal = null;
+        ui.flagTaskFixWhat = '';
+        ui.flagTaskRequirePhoto = false;
+        adminOverrideTask(kidId, taskId, 'flag', combinedNote, dateStr);
+      }
+    }
+    else if (action === 'adminOverrideTask') { adminOverrideTask(a, b, 'toggle', '', ui.auditDateStr || getTodayStr()); }
+    else if (action === 'adminOverrideJob') { adminOverrideBonusJob(a, b); }
+    else if (action === 'releaseJobClaim') {
+      const idx = state.claims.findIndex(c => c.jobId === a && c.kidId === ui.profile && c.status === 'pending');
+      if (idx === -1) { showToast('No pending claim to release.'); return; }
+      const released = state.claims.splice(idx, 1)[0];
+      recordKidActivity(ui.profile);
+      saveState();
+      showToast(`Released "${released.jobTitle}" — back in Available jobs.`);
+      render();
+    }
+    else if (action === 'requestStandardsUndo') {
+      const task = state.routineTasks.find(t => t.id === a);
+      const timeStr = new Date().toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
+      if (!Array.isArray(state.behaviorNotices)) state.behaviorNotices = [];
+      state.history.unshift({
+        id: 'h_' + Date.now(),
+        text: `${state.kids[ui.profile].name} requested Admin review/undo on "${task ? task.title : a}"`,
+        time: timeStr
+      });
+      saveState();
+      showToast('Sent undo request to Admin HQ.');
+      render();
+    }
+    else if (action === 'openConfirmClaim') {
+      if (!canEditKidProfile(ui.profile)) {
+        showToast(`Read-only view — switch to that child's tab to claim jobs.`);
+        return;
+      }
+      const bonusTime = getBonusJobTimeStatus(new Date());
+      if (!bonusTime.allowed) {
+        showToast(bonusTime.lockedReason);
+        return;
+      }
+      ui.confirmClaimJobId = a;
+      render();
+    }

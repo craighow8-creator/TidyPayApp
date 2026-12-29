@@ -1,0 +1,225 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>TidyPay Privacy Policy</title>
+  <meta name="description" content="TidyPay Privacy Policy — Local-first, ad-free family chore and pocket money ledger designed with children's privacy principles in mind." />
+  <style>
+    :root {
+      --canvas: #F6F8FB;
+      --card: #FFFFFF;
+      --border: #DCE3EE;
+      --navy: #0F1E3A;
+      --cobalt: #1A46A0;
+      --emerald-bg: #E7F6EE;
+      --emerald-text: #0F5132;
+      --text: #1E293B;
+      --muted: #475569;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      padding: 24px 16px 56px;
+      background-color: var(--canvas);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, Helvetica, Arial, sans-serif;
+      line-height: 1.6;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    main {
+      max-width: 760px;
+      margin: 0 auto;
+    }
+
+    header {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 24px;
+      margin-bottom: 16px;
+    }
+
+    .badge {
+      display: inline-block;
+      background: var(--emerald-bg);
+      color: var(--emerald-text);
+      font-size: 0.8125rem;
+      font-weight: 700;
+      padding: 4px 10px;
+      border-radius: 999px;
+      margin-bottom: 10px;
+    }
+
+    h1 {
+      margin: 0 0 6px;
+      font-size: 1.75rem;
+      color: var(--navy);
+      line-height: 1.25;
+    }
+
+    .effective {
+      margin: 0;
+      color: var(--muted);
+      font-size: 0.9375rem;
+    }
+
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 20px 24px;
+      margin-bottom: 12px;
+    }
+
+    h2 {
+      margin: 0 0 8px;
+      font-size: 1.125rem;
+      color: var(--navy);
+    }
+
+    p {
+      margin: 0 0 10px;
+      font-size: 0.96875rem;
+    }
+
+    p:last-child {
+      margin-bottom: 0;
+    }
+
+    ul {
+      margin: 8px 0 0;
+      padding-left: 20px;
+    }
+
+    li {
+      margin-bottom: 6px;
+      font-size: 0.96875rem;
+    }
+
+    a {
+      color: var(--cobalt);
+      font-weight: 600;
+      text-decoration: underline;
+    }
+
+    .contact-card {
+      background: var(--emerald-bg);
+      border: 1px solid #B7E4CC;
+      border-radius: 16px;
+      padding: 18px 24px;
+      margin-top: 16px;
+      color: var(--emerald-text);
+    }
+
+    .contact-card a {
+      color: var(--emerald-text);
+    }
+
+    footer {
+      margin-top: 24px;
+      text-align: center;
+      color: var(--muted);
+      font-size: 0.875rem;
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <header>
+      <span class="badge">Local-First &middot; Zero Ads &middot; Privacy-First Design</span>
+      <h1>TidyPay Privacy Policy</h1>
+      <p class="effective">Effective December 27, 2026 &middot; Applies to TidyPay for Android</p>
+    </header>
+
+    <section class="card">
+      <h2>1. Local-First Family Vault</h2>
+      <p>
+        TidyPay operates as an on-device household ledger by default.
+        No account is required unless you explicitly opt in to Cloud Household Sync or Google Drive App Data backup
+        in Admin HQ &rarr; Devices &amp; Sync. The app contains zero advertisements and zero third-party analytics or tracking SDKs.
+      </p>
+    </section>
+
+    <section class="card">
+      <h2>2. Data Stored on Your Device</h2>
+      <p>
+        All household records stay inside private on-device application storage, including:
+      </p>
+      <ul>
+        <li>Your family name, salted/hashed 4–6 digit Parent PIN, recovery code hash, and household allowance or Auto-Payday schedule settings.</li>
+        <li>Child display names, Daily Standards, age-group time windows, custom weekday schedules, chore logs, reward suggestions, savings goals, and spending categories.</li>
+        <li>School calendar region and custom INSET holiday dates.</li>
+        <li>Optional chore or spot-check verification photos selected through the zero-permission Android Photo Picker.</li>
+      </ul>
+      <p>
+        TidyPay tracks family pocket-money records only and never connects to bank accounts, debit cards, or real-money payment networks.
+      </p>
+    </section>
+
+    <section class="card">
+      <h2>3. Strictly Opt-In Cloud Sync &amp; Encrypted Backups</h2>
+      <p>
+        Cloud sync and backup are turned off by default and are never required to use TidyPay. Parents inside PIN-protected Admin HQ &rarr; Devices &amp; Sync may optionally:
+      </p>
+      <ul>
+        <li>Enable <strong>Cloud Household Sync (Firebase Auth + Cloud Firestore)</strong> using Google Sign-In so multiple parents and child devices stay in sync in real time with offline persistence. Additional devices join via short-lived (15-minute), single-use high-entropy invite tokens or QR codes. Parent PIN hashes stay in parent-only documents, and verification photos stay local-only on device / Nearby Sync.</li>
+        <li>Export or restore a local backup file directly via Android device storage, with optional <strong>AES-256-GCM passphrase encryption</strong> so exported backup files stay unreadable without your password.</li>
+        <li>Enable private Google Drive App Data backup (<code>drive.appdata</code> scope only), which stores backup snapshots exclusively inside the parent's own Google Drive account. The TidyPay developer never receives access to your Google Drive files.</li>
+      </ul>
+    </section>
+
+    <section class="card">
+      <h2>4. Child-Scoped Offline Nearby Device Sync</h2>
+      <p>
+        For zero-account local syncing, parent and child devices can pair locally over home Wi-Fi and Bluetooth using Android Nearby Connections
+        to sync tasks, verification photos, balances, and remote reset controls directly device-to-device.
+        Each paired child device receives only its own scoped profile, Daily Standards, Rewards, and Standards History—never the Parent PIN hash, recovery code hash, or sibling balances.
+        Local Nearby Sync requires no child Google account, and TidyPay never reads, tracks, or stores GPS location data.
+      </p>
+    </section>
+
+    <section class="card">
+      <h2>5. Children's Privacy &amp; Safe Design Principles</h2>
+      <p>
+        TidyPay is designed for parents and children to use together under parental supervision with
+        children's privacy principles in mind:
+      </p>
+      <ul>
+        <li><strong>High privacy by default:</strong> Cloud backup is off by default, and no profiling, behavioral tracking, or geolocation collection occurs.</li>
+        <li><strong>Zero ads or social risks:</strong> There are no advertisements, no third-party analytics SDKs, no public social or chat feeds, and no in-app purchases.</li>
+        <li><strong>PIN-gated parental controls:</strong> All approval queues, Auto-Payday automation, backups, device pairing, feedback actions, and data deletion controls stay behind your 4–6 digit Admin HQ PIN.</li>
+      </ul>
+      <p>
+        On Google Play installations, TidyPay may occasionally display the standard Google Play In-App Review prompt strictly inside PIN-gated Admin HQ
+        after sustained use; it never appears on child screens.
+      </p>
+    </section>
+
+    <section class="card">
+      <h2>6. Your Control, Deletion &amp; Contact</h2>
+      <p>
+        Because your household vault lives locally on your device, you retain complete control at all times.
+        You can edit or delete any child profile, chore, photo, or paired device—or wipe the entire local database—directly from
+        <strong>Admin HQ</strong> or via your device's Android app storage settings. If you enabled optional Google Drive App Data backup,
+        you can delete TidyPay's hidden app data at any time from Google Drive settings.
+      </p>
+    </section>
+
+    <section class="contact-card">
+      <strong>Support &amp; Privacy Contact:</strong>
+      If you have any questions about this Privacy Policy or your household data, email
+      <a href="mailto:support@tidypay.app">support@tidypay.app</a>.
+    </section>
+
+    <footer>
+      &copy; 2026 TidyPay. Built for calmer, private family routines.
+    </footer>
+  </main>
+</body>
+</html>

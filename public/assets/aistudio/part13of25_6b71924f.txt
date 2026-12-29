@@ -1,0 +1,219 @@
+          <div class="stat-card tappable" role="button" tabindex="0" aria-label="Open standards history" onclick="window._act('openHistory')">
+            <div class="stat-label">✅ Standards Met</div>
+            <div class="stat-val" style="color:#38bdf8;">${cycleInfo.daysCompleted}/7 days</div>
+            <div class="stat-sub">Complete a full day = ${xpToGBP(getStandardsDayXp(now))}</div>
+            <div class="day-pills">
+              ${cycleInfo.dayBreakdown.map(d => `
+                <button type="button" class="day-pill ${d.done ? 'earned' : (d.dateStr <= todayStr ? 'failed' : '')} ${d.dateStr === todayStr ? 'today' : ''}" ${d.dateStr > todayStr ? 'disabled' : ''} aria-label="View ${d.dateStr}" onclick="event.stopPropagation(); window._act('openHistory','${d.dateStr}')">
+                  ${d.shortLabel}${d.done ? '✓' : ''}
+                </button>
+              `).join('')}
+            </div>
+            <div class="stat-hint">Tap for day-by-day history ›</div>
+          </div>
+        </div>
+        ` : ''}
+    `;
+
+    if (ui.kidTab === 'routine') {
+      if (standardsTasks.length === 0) {
+        html += `<div class="card" style="text-align:center;padding:20px 14px;">
+          <div style="font-size:15px;font-weight:800;margin-bottom:4px;">No daily standards yet</div>
+          <div style="font-size:12px;color:var(--muted);">Open Admin HQ → Jobs &amp; Setup to add your household's daily standards.</div>
+        </div>`;
+      }
+      html += `
+        <div class="tp-std-summary-card">
+          <div class="tp-std-summary-title">${standardsCompletedCount} of ${standardsTasks.length} completed today</div>
+          <div class="tp-bar-track">
+            <div class="tp-bar-fill" style="width:${standardsPct}%;"></div>
+          </div>
+        </div>
+      `;
+
+      const periods = [
+        { key: 'morning', label: 'MORNING' },
+        { key: 'after_school', label: isSchoolAttendanceDay(standardsDate) ? 'AFTER-SCHOOL' : 'DAYTIME' },
+        { key: 'evening', label: 'EVENING' }
+      ];
+
+      periods.forEach(p => {
+        const groupTasks = standardsTasks.filter(t => (t.period || 'after_school') === p.key);
+        if (groupTasks.length === 0) return;
+        html += `<div class="tp-group-header"><span>${p.label}</span></div>`;
+
+        groupTasks.forEach(task => {
+          const isDone = standardsRec.excused || (standardsRec.completedIds || []).includes(task.id);
+          const infoOpen = Boolean(ui.openInfoIds[task.id]);
+          const steps = task.steps && task.steps.length ? task.steps : [task.desc];
+          const timeCheck = getRoutineTimeStatus(task, now);
+          const timeLockedForTick = !isDone && !timeCheck.allowed;
+          const rowCanClick = isEditable || Boolean(task.sharedTeam);
+          const rawProof = (standardsRec.taskProofs && standardsRec.taskProofs[task.id]) || [];
+          const proofList = Array.isArray(rawProof) ? rawProof : (rawProof ? [rawProof] : []);
+          const proofTime = (standardsRec.taskProofTimes && standardsRec.taskProofTimes[task.id]) || '';
+          const subText = isDone
+            ? (proofTime ? `Completed · ${proofTime}` : 'Completed')
+            : (timeLockedForTick ? timeCheck.badgeText : task.desc);
+
+          html += `
+            <div data-task-id="${task.id}" class="tp-task-row-card ${isDone ? 'done' : ''}" style="${timeLockedForTick ? 'opacity:0.78;' : ''}">
+              <div class="tp-task-row-main" ${rowCanClick && !timeLockedForTick ? `onclick="window._act('toggleTask','${task.id}')"` : ''}>
+                <div class="tp-check-circle">${isDone ? '✓' : ''}</div>
+                <div class="tp-task-text">
+                  <div class="tp-task-title">${escHtml(task.title)}</div>
+                  <div class="tp-task-sub">${escHtml(subText)}</div>
+                  ${proofList.length ? `<span class="tp-proof-chip" onclick="event.stopPropagation(); window._act('openTaskProof','${task.id}')">${proofList.length} proof photo${proofList.length > 1 ? 's' : ''} attached</span>` : ''}
+                </div>
+                <button type="button" class="tp-chevron-btn ${infoOpen ? 'open' : ''}" title="Show steps & photos" onclick="event.stopPropagation(); window._act('toggleInfo','${task.id}')" aria-label="Toggle task details">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>
+                </button>
+              </div>
+              ${infoOpen ? `
+                <div class="info-drawer">
+                  <div class="info-drawer-head">Steps</div>
+                  <ol class="step-list">${steps.map(s => `<li>${escHtml(s)}</li>`).join('')}</ol>
+                  ${rowCanClick ? `
+                    <div class="tp-drawer-proof-row" style="flex-wrap:wrap;">
+                      <label class="btn btn-sm" style="cursor:pointer;">
+                        ${proofList.length ? `Add More Photos (${proofList.length}/6)` : 'Add Photo Proof (Optional)'}
+                        <input type="file" accept="image/*" capture="environment" multiple style="display:none;" onchange="window._handleTaskProofPhoto('${activeKid.id}','${task.id}',this)">
+                      </label>
+                      ${proofList.map((src, pIdx) => `<img src="${src}" alt="Proof ${pIdx + 1}" onclick="window._act('openTaskProof','${task.id}')" style="width:34px;height:34px;border-radius:7px;object-fit:cover;cursor:pointer;border:1px solid var(--border);">`).join('')}
+                      ${isDone && !standardsRec.excused ? `<button class="btn btn-sm" onclick="window._act('requestStandardsUndo','${task.id}')">Request Undo</button>` : ''}
+                    </div>
+                  ` : ''}
+                </div>
+              ` : ''}
+            </div>
+          `;
+        });
+      });
+    }
+
+    if (ui.kidTab === 'jobs') {
+      if (state.bonusJobs.filter(j => j.active).length === 0) {
+        html += `<div class="card" style="text-align:center;padding:20px 14px;">
+          <div style="font-size:15px;font-weight:800;margin-bottom:4px;">No earnable jobs yet</div>
+          <div style="font-size:12px;color:var(--muted);">Open Admin HQ → Jobs &amp; Setup to add chores or bonus jobs.</div>
+        </div>`;
+      }
+      const allActiveJobs = state.bonusJobs.filter(j => j.active);
+      const choreCount = allActiveJobs.filter(j => (j.tier || 'chore') === 'chore').length;
+      const bonusCount = allActiveJobs.filter(j => (j.tier || 'chore') === 'bonus').length;
+      const jFilter = ui.jobFilter || 'all';
+      const filteredJobs = allActiveJobs.filter(j => jFilter === 'all' ? true : (j.tier || 'chore') === jFilter);
+      const bonusTime = getBonusJobTimeStatus(now);
+
+      html += `
+        <div class="card">
+          <div style="font-size:16px;font-weight:700;color:var(--text);">Extra Chores &amp; Jobs</div>
+          <div style="font-size:12px;color:var(--muted);margin-top:2px;">Earn towards your weekly budget cap (live Before photo required).</div>
+          <div class="tp-filter-pills">
+            <button type="button" class="tp-filter-pill ${jFilter === 'all' ? 'active' : ''}" onclick="window._act('setJobFilter','all')">All Jobs (${allActiveJobs.length})</button>
+            <button type="button" class="tp-filter-pill ${jFilter === 'chore' ? 'active' : ''}" onclick="window._act('setJobFilter','chore')">Household (${choreCount})</button>
+            <button type="button" class="tp-filter-pill ${jFilter === 'bonus' ? 'active' : ''}" onclick="window._act('setJobFilter','bonus')">Deep Clean (${bonusCount})</button>
+          </div>
+          ${!bonusTime.allowed ? `<div style="margin-top:8px;font-size:12px;color:#92400E;font-weight:700;">${escHtml(bonusTime.lockedReason)}</div>` : ''}
+          ${getTotalXp(activeKid.id) >= getWeeklyBudgetXp() ? `
+            <div style="margin-top:9px;padding:9px 11px;border-radius:10px;background:rgba(22,164,119,0.10);border:1px solid rgba(22,164,119,0.28);font-size:12px;color:#0F766E;font-weight:600;line-height:1.35;">
+              Weekly cap reached — keep going! Doing extra jobs may earn you an extra reward at the end of the month.
+            </div>
+          ` : ''}
+        </div>
+      `;
+
+      filteredJobs.forEach(job => {
+        const status = getJobCapStatus(job);
+        const infoOpen = Boolean(ui.openInfoIds[job.id]);
+        const steps = job.steps && job.steps.length ? job.steps : [job.rule];
+        const canClaimThis = isEditable && status.available && bonusTime.allowed;
+        const statusBadgeClass = status.available ? 'green' : (status.lockedByCooldown ? 'red' : 'amber');
+        const statusText = status.available ? 'Available' : (status.label.includes('Claimed') ? 'Awaiting Approval' : (status.lockedByCooldown ? 'Cooldown' : 'Claimed'));
+        html += `
+          <div class="tp-job-card" style="${!bonusTime.allowed ? 'opacity:0.86;' : ''}">
+            <div class="tp-job-grid">
+              <div class="tp-job-left">
+                <div class="tp-job-title">${escHtml(job.title)}</div>
+                <div class="tp-job-desc">${escHtml(job.rule)}</div>
+                <div class="tp-job-meta">
+                  <span>${escHtml(status.label)}</span>
+                  <button type="button" class="tp-chevron-btn ${infoOpen ? 'open' : ''}" style="padding:0;" onclick="window._act('toggleInfo','${job.id}')" aria-label="Job checklist">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>
+                  </button>
+                </div>
+              </div>
+              <div class="tp-job-right">
+                <div class="tp-job-price mono-num">${xpToGBP(job.xp)}</div>
+                <span class="badge ${statusBadgeClass}">${escHtml(statusText)}</span>
+                <button class="btn btn-sm ${canClaimThis ? 'btn-primary' : ''}" ${canClaimThis ? '' : 'disabled'} onclick="window._act('openConfirmClaim','${job.id}')">
+                  ${!isEditable ? 'View' : (!bonusTime.allowed ? '3:40 PM' : (status.available ? 'Claim Job' : statusText))}
+                </button>
+              </div>
+            </div>
+            ${(() => {
+              const myPending = isEditable && state.claims.some(c => c.jobId === job.id && c.kidId === activeKid.id && c.status === 'pending');
+              const jpKey = `${activeKid.id}_${todayStr}_${job.id}`;
+              const jp = (state.jobProofs && state.jobProofs[jpKey]) || { before: '', after: '' };
+              const actionBtn = myPending
+                ? `<button class="btn btn-sm btn-amber" onclick="window._act('releaseJobClaim','${job.id}')">Release Job</button>`
+                : `<button class="btn btn-sm ${canClaimThis ? 'btn-primary' : ''}" ${canClaimThis ? '' : 'disabled'} onclick="window._act('openConfirmClaim','${job.id}')">${!isEditable ? 'View' : (!bonusTime.allowed ? '3:40 PM' : (status.available ? 'Claim Job' : statusText))}</button>`;
+              // Swap button inside right column via drawer + keep before/after proof slots
+              return infoOpen ? `
+                <div class="info-drawer">
+                  <div class="info-drawer-head">Checklist to get approved</div>
+                  <ol class="step-list">${steps.map(s => `<li>${escHtml(s)}</li>`).join('')}</ol>
+                  ${isEditable ? `
+                    <div class="tp-ba-grid">
+                      <div class="tp-ba-slot">
+                        <span class="tp-ba-lbl">Before</span>
+                        ${jp.before ? `<img src="${jp.before}" class="tp-ba-thumb" alt="Before" onclick="window._act('openLightboxDirect','${job.id}','before')">` : ''}
+                        <label class="btn btn-sm btn-block" style="cursor:pointer;">${jp.before ? 'Retake' : 'Add Before'}<input type="file" accept="image/*" capture="environment" style="display:none;" onchange="window._handleJobProofPhoto('${job.id}','before',this)"></label>
+                      </div>
+                      <div class="tp-ba-slot ${jp.before ? '' : 'locked'}">
+                        <span class="tp-ba-lbl">After</span>
+                        ${jp.before
+                          ? `${jp.after ? `<img src="${jp.after}" class="tp-ba-thumb" alt="After" onclick="window._act('openLightboxDirect','${job.id}','after')">` : ''}
+                             <label class="btn btn-sm btn-block" style="cursor:pointer;">${jp.after ? 'Retake' : 'Add After'}<input type="file" accept="image/*" capture="environment" style="display:none;" onchange="window._handleJobProofPhoto('${job.id}','after',this)"></label>`
+                          : `<div class="tp-ba-locked-note">Add Before first</div>`
+                        }
+                      </div>
+                    </div>
+                  ` : ''}
+                  ${myPending ? `<div style="margin-top:8px;"><button class="btn btn-sm btn-amber btn-block" onclick="window._act('releaseJobClaim','${job.id}')">↩ Untick / Release Pending Claim</button></div>` : ''}
+                </div>
+              ` : (myPending ? `<div style="padding:0 12px 10px;display:flex;justify-content:flex-end;"><button class="btn btn-sm btn-amber" onclick="window._act('releaseJobClaim','${job.id}')">↩ Release Claim</button></div>` : '');
+            })()}
+          </div>
+        `;
+      });
+    }
+
+    if (ui.kidTab === 'shop') {
+      const tiers = [
+        { cash: 10, xp: 1000 },
+        { cash: 20, xp: 2000 },
+        { cash: 30, xp: 3000 },
+        { cash: 50, xp: 5000 }
+      ];
+      const stdXp = getStandardsXp(activeKid.id, cycleKey);
+      const jobXp = Number(activeKid.xp) || 0;
+      const totalXp = stdXp + jobXp;
+      const myPendingClaims = (state.claims || []).filter(c => c.kidId === activeKid.id && c.status === 'pending');
+      const pendingXp = myPendingClaims.reduce((sum, c) => sum + (Number(c.xp) || 0), 0);
+      const myPayouts = (state.payouts || []).filter(p => p.kidId === activeKid.id);
+      const legacyCash = (state.cashouts || []).filter(c => c.kidId === activeKid.id && c.status === 'pending');
+      const wf = ui.walletFilter || 'week';
+
+      const approvedJobs = (state.claims || []).filter(c => c.kidId === activeKid.id && c.status === 'approved');
+      const choreXp = approvedJobs.filter(c => {
+        const j = state.bonusJobs.find(x => x.id === c.jobId);
+        return !j || (j.tier || 'chore') === 'chore';
+      }).reduce((s, c) => s + (Number(c.xp) || 0), 0);
+      const bonusXp = approvedJobs.filter(c => {
+        const j = state.bonusJobs.find(x => x.id === c.jobId);
+        return j && j.tier === 'bonus';
+      }).reduce((s, c) => s + (Number(c.xp) || 0), 0);
+      const rawTotal = stdXp + choreXp + bonusXp;
+      const pStd = rawTotal > 0 ? Math.round((stdXp / rawTotal) * 100) : 0;
+      const pChore = rawTotal > 0 ? Math.round((choreXp / rawTotal) * 100) : 0;

@@ -1,0 +1,123 @@
+    else if (action === 'onbTypeName') { ui.onbChildName = a; }
+    else if (action === 'onbTypeDob') { ui.onbChildDob = a; }
+    else if (action === 'onbPickColor') { ui.onbChildColor = a; render(); }
+    else if (action === 'onbToggleAssign') { ui.onbAssignThisPhone = Boolean(a); }
+    else if (action === 'onbFinish') {
+      const rawName = (ui.onbChildName || '').trim();
+      if (!rawName) { showToast('Enter a name (or tap Skip for now).'); return; }
+      let id = rawName.toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '');
+      if (!id) id = 'kid_' + Date.now();
+      if (state.kids[id]) id = id + '_' + Math.floor(Math.random() * 100);
+      state.kids[id] = {
+        id,
+        name: rawName,
+        avatar: rawName.charAt(0).toUpperCase(),
+        avatarColor: ui.onbChildColor || '#1769D2',
+        profilePhoto: '',
+        xp: 0,
+        createdAt: getTodayStr(),
+        lastActiveAt: null,
+        lastActiveDate: null,
+        paidCycles: {},
+        standardsRedeemed: {}
+      };
+      if ((ui.onbStarterMode || 'starter') === 'starter' && state.routineTasks.length === 0) {
+        state.routineTasks = [
+          { id: 'rt_morning_ready', icon: '⏰', period: 'morning', title: 'Up, dressed & ready on time', desc: 'Uniform on, teeth brushed & bag packed', steps: ['Get up on first alarm', 'Dress & brush teeth', 'Pack bag'], schoolOnly: true, kid: 'all' },
+          { id: 'rt_kitchen_reset', icon: '🍽️', period: 'after_school', title: 'Tidy up after eating', desc: 'Plates rinsed/stacked, wrappers binned & worktop wiped', steps: ['Bin wrappers', 'Rinse/stack dishes', 'Wipe worktop'], schoolOnly: false, kid: 'all' },
+          { id: 'rt_bedroom_reset', icon: '🛏️', period: 'evening', title: 'Bedroom reset', desc: 'Cups/rubbish downstairs, bed straight & floor clear', steps: ['Clear cups & rubbish', 'Straighten bed', 'Clear floor'], schoolOnly: false, kid: 'all' }
+        ];
+      }
+      if (ui.onbChildDob) saveLocalDob(id, ui.onbChildDob);
+      if (ui.onbAssignThisPhone) {
+        deviceOwner = id;
+        saveDeviceOwner(id);
+      }
+      ui.profile = id;
+      ui.onboardingOpen = false;
+      ui.onboardingStep = 1;
+      ui.onbPin = '';
+      ui.onbChildName = '';
+      ui.onbChildDob = '';
+      ui.onbAssignThisPhone = false;
+      ui.onbShowPin = false;
+      ui.onbStarterMode = 'starter';
+      setOnboardingDone(true);
+      state.history.unshift({
+        id: 'h_' + Date.now(),
+        text: `Added first child profile: ${rawName}`,
+        time: formatDateNice()
+      });
+      saveState();
+      showToast(`Welcome! ${rawName} is ready to go.`);
+      render();
+    }
+    else if (action === 'onbSkip') {
+      ui.onboardingOpen = false;
+      setOnboardingDone(true);
+      render();
+    }
+    else if (action === 'replayOnboarding') {
+      ui.adminOpen = false;
+      ui.onboardingOpen = true;
+      ui.onboardingStep = 1;
+      ui.onbPin = '';
+      ui.onbChildName = '';
+      ui.onbChildDob = '';
+      ui.onbAssignThisPhone = false;
+      render();
+    }
+    else if (action === 'changePin') {
+      const np = document.getElementById('newPinInput').value.trim();
+      if (np.length >= 4) {
+        state.pin = np;
+        saveState();
+        showToast('Admin PIN updated!');
+      } else {
+        showToast('PIN must be at least 4 digits.');
+      }
+    }
+    else if (action === 'factoryReset') {
+      if (confirm('Reset all TidyPay progress, XP and history back to default?')) {
+        localStorage.removeItem(STORAGE_KEY);
+        state = loadState();
+        saveState();
+        showToast('App reset to default.');
+        render();
+      }
+    }
+  };
+
+  function seedCosmicStars() {
+    const container = document.getElementById('cosmicBackdrop');
+    if (!container || container.childElementCount > 0) return;
+    const solar = getDronfieldSolarInfo(new Date(), state.skyOverride || 'auto');
+    let frag = '';
+    for (let i = 0; i < 24; i++) {
+      const left = ((i * 37) % 98) + 1;
+      const top = ((i * 53) % 85) + 2;
+      const size = (i % 3 === 0) ? 2.2 : 1.4;
+      const dur = (3.4 + (i % 5) * 0.7).toFixed(1);
+      const delay = ((i % 7) * 0.45).toFixed(2);
+      frag += `<span class="bg-star" style="left:${left}%;top:${top}%;width:${size}px;height:${size}px;--dur:${dur}s;--delay:${delay}s;"></span>`;
+    }
+    container.innerHTML = frag;
+  }
+
+
+  // === Service Worker Registration for Native WebAPK Install ===
+  if ('serviceWorker' in navigator) {
+    window.addEventListener('load', () => {
+      navigator.serviceWorker.register('./sw.js').catch(() => {});
+    });
+  }
+
+  render();
+
+  if (syncConfig.autoSync && syncConfig.workerUrl && syncConfig.familySecret) {
+    pullFromCloud(true);
+  }
+})();
+</script>
+</body>
+</html>

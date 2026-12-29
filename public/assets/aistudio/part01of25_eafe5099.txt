@@ -1,0 +1,353 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="theme-color" content="#F5F7FA">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="application-name" content="TidyPay">
+<meta name="apple-mobile-web-app-title" content="TidyPay">
+<link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-512.png">
+<link rel="manifest" href="manifest.json">
+<title>TidyPay — Life Skills, Clean Home &amp; Earnings</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+
+
+  :root {
+    --bg: #F4F7FB;
+    --surface: #FFFFFF;
+    --surface-2: #F0F4F8;
+    --surface-solid: #FFFFFF;
+    --border: rgba(15, 23, 42, 0.08);
+    --hairline: rgba(15, 23, 42, 0.07);
+    --text: #0F172A;
+    --muted: #64748B;
+    --primary: #1769D2;
+    --primary-dark: #0B2559;
+    --primary-mid: #1756B8;
+    --primary-soft: rgba(23, 105, 210, 0.10);
+    --accent: #1769D2;
+    --accent-grad: #1769D2;
+    --accent-soft: rgba(23, 105, 210, 0.10);
+    --green: #16A477;
+    --green-grad: #16A477;
+    --green-soft: rgba(22, 164, 119, 0.12);
+    --amber: #E5A13A;
+    --amber-soft: rgba(229, 161, 58, 0.15);
+    --red: #E11D48;
+    --red-grad: #E11D48;
+    --red-soft: rgba(225, 29, 72, 0.10);
+    --purple: #6D28D9;
+    --purple-grad: #6D28D9;
+    --purple-soft: rgba(109, 40, 217, 0.10);
+    --sky-hero: linear-gradient(180deg, #0B2559 0%, #1756B8 100%);
+    --radius-card: 16px;
+    --radius: 16px;
+    --radius-sm: 12px;
+    --shadow-card: 0 2px 10px rgba(11, 37, 89, 0.05);
+    --shadow-float: 0 8px 24px rgba(11, 37, 89, 0.10);
+    --ease-fluid: cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body {
+    margin: 0;
+    padding: 0;
+    background: var(--bg);
+    color: var(--text);
+    font-family: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    font-size:14px;
+    line-height: 1.42;
+    min-height: 100vh;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  .mono-num {
+    font-family: "JetBrains Mono", ui-monospace, monospace;
+    font-variant-numeric: tabular-nums;
+    letter-spacing: -0.02em;
+  }
+
+  .hidden { display: none !important; }
+  .cosmic-backdrop, .weather-backdrop { display: none !important; }
+
+  .app-shell {
+    position: relative;
+    z-index: 1;
+    max-width: 480px;
+    margin: 0 auto;
+    padding: 0 0 calc(78px + env(safe-area-inset-bottom, 0px));
+    min-height: 100vh;
+    background: var(--bg);
+  }
+
+  /* Adaptive Royal-Blue Header per Screen */
+  .sky-header-wrap {
+    background: var(--sky-hero);
+    padding: 14px 16px 38px;
+    height: 92px;
+    min-height: 92px;
+    max-height: 92px;
+    overflow: hidden;
+    box-sizing: border-box;
+    color: #FFFFFF;
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-start;
+  }
+  .sky-header-wrap.wallet-mode {
+    height: 92px;
+    min-height: 92px;
+    max-height: 92px;
+    padding: 14px 16px 38px;
+  }
+  .topbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    min-height: 36px;
+  }
+  .brand { display: flex; align-items: center; gap: 9px; min-width: 0; }
+  .brand-badge {
+    width: 30px; height: 30px; border-radius: 8px; overflow: hidden; flex-shrink: 0;
+    border: 1.5px solid rgba(255,255,255,0.28); background: rgba(255,255,255,0.12);
+  }
+  .brand-badge img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .brand h1 { margin: 0; font-size:18px; font-weight: 800; letter-spacing: -0.02em; color: #FFFFFF; }
+  .sky-back-btn {
+    display: inline-flex; align-items: center; gap: 6px;
+    background: transparent; border: none; color: #FFFFFF; padding: 4px 0;
+    font-family: inherit; font-size:18px; font-weight: 700; cursor: pointer;
+  }
+  .sky-icon-btn {
+    width: 32px; height: 32px; border-radius: 10px;
+    background: rgba(255,255,255,0.14); border: 1px solid rgba(255,255,255,0.22);
+    color: #FFFFFF; display: grid; place-items: center; cursor: pointer; position: relative;
+  }
+  .sky-chip {
+    font-size:12px; font-weight: 700; color: #FFFFFF;
+    background: rgba(255,255,255,0.16); border: 1px solid rgba(255,255,255,0.24);
+    padding: 4px 10px; border-radius: 8px; white-space: nowrap;
+  }
+  .sky-dot {
+    width: 7px; height: 7px; border-radius: 50%; background: #FB7185;
+    position: absolute; top: 3px; right: 3px;
+  }
+
+  /* Overlapping Content Surface */
+  .content-pad {
+    padding: 0 14px;
+    margin-top: -26px;
+    position: relative;
+    z-index: 2;
+  }
+
+  /* Unified White Surface Cards */
+  .card, .hq-route-card, .tp-redesign-card, .stat-card, .banner, .guide-box, .readonly-banner, .spot-request-box {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-card);
+    padding: 14px;
+    margin-bottom: 10px;
+    box-shadow: var(--shadow-card);
+  }
+
+  /* Compact Profile Bar (Home) */
+  .tp-profile-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 10px 12px;
+    margin-bottom: 10px;
+    box-shadow: var(--shadow-card);
+  }
+  .tp-ph-left { display: flex; align-items: center; gap: 10px; min-width: 0; }
+  .tp-ph-avatar-wrap { position: relative; flex-shrink: 0; }
+  .tp-ph-cam {
+    position: absolute; bottom: -2px; right: -4px;
+    width: 19px; height: 19px; border-radius: 50%;
+    background: var(--surface); border: 1px solid var(--border);
+    color: var(--text); display: grid; place-items: center; cursor: pointer; padding: 0;
+  }
+  .tp-ph-name { font-size:16px; font-weight: 800; color: var(--text); line-height: 1.18; }
+  .tp-ph-sub { font-size:12px; color: var(--muted); font-weight: 500; }
+  .tp-ph-switch {
+    display: inline-flex; align-items: center; gap: 6px;
+    padding: 5px 10px; border-radius: 999px;
+    background: var(--surface-2); border: 1px solid var(--border);
+    color: var(--text); font-size:12px; font-weight: 700; cursor: pointer; position: relative;
+  }
+
+  /* Home Hero Earnings Card (Single Horizontal Bar) */
+  .tp-hero-amount {
+    font-size:36px; font-weight: 800; line-height: 1.05; color: var(--text); letter-spacing: -0.03em;
+  }
+  .tp-hero-goal-line { font-size:12px; color: var(--muted); font-weight: 500; margin-top: 2px; }
+  .tp-progress-meta-top {
+    display: flex; justify-content: flex-end; font-size:11px; font-weight: 700; color: var(--text); margin: 12px 0 4px;
+  }
+  .tp-bar-track {
+    position: relative; height: 9px; border-radius: 999px; background: #E2E8F0; overflow: hidden;
+  }
+  .tp-bar-fill {
+    height: 100%; border-radius: 999px;
+    background: linear-gradient(90deg, #0B2559 0%, #16A477 100%);
+    transition: width 0.35s var(--ease-fluid);
+  }
+  .tp-bar-bonus-marker {
+    position: absolute; top: 0; bottom: 0; left: 66.67%; width: 2px; background: #FFFFFF;
+  }
+  .tp-progress-meta-bot {
+    display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; margin-top: 6px; font-size:11px;
+  }
+  .tp-bonus-note {
+    text-align: right; color: #92400E; font-weight: 700; font-size:11px; line-height: 1.25;
+  }
+
+  /* Home Week Summary Dots */
+  .tp-week-row {
+    display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; margin: 6px 0 0; text-align: center;
+  }
+  .tp-week-dot-btn {
+    background: transparent; border: none; padding: 3px 2px; cursor: pointer; font-family: inherit;
+    display: flex; flex-direction: column; align-items: center; gap: 4px;
+  }
+  .tp-week-lbl { font-size:11px; font-weight: 700; color: var(--muted); }
+  .tp-week-dot {
+    width: 18px; height: 18px; border-radius: 50%; display: grid; place-items: center;
+    font-size:11px; font-weight: 800; background: #E2E8F0; color: transparent;
+  }
+  .tp-week-dot.done { background: var(--green); color: #FFFFFF; }
+  .tp-week-dot.today { background: var(--primary-dark); border: 2px solid #93C5FD; }
+
+  /* Primary Button */
+  .tp-primary-cta {
+    width: 100%; border: none; border-radius: 12px; padding: 12px 14px;
+    background: var(--primary-dark); color: #FFFFFF; font-family: inherit; font-size:14px; font-weight: 700;
+    display: flex; align-items: center; justify-content: center; gap: 8px; cursor: pointer;
+    margin-top: 10px;
+  }
+  .tp-primary-cta.complete { background: var(--green); }
+
+  /* Section Headings & Uppercase Micro Group Labels */
+  .section-title {
+    display: flex; align-items: center; justify-content: space-between;
+    margin: 0 0 8px; font-size:16px; font-weight: 800; color: var(--text);
+  }
+  .tp-group-header {
+    display: flex; align-items: center; gap: 8px;
+    margin: 14px 0 6px;
+  }
+  .tp-group-header span {
+    font-size:11px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted);
+    white-space: nowrap;
+  }
+  .tp-group-header::after {
+    content: ""; flex: 1; height: 1px; background: var(--hairline);
+  }
+
+  /* Daily Standards — Calm, Dense Checklist Rows (Matches Render Screen 2) */
+  .tp-std-summary-card {
+    background: var(--surface); border: 1px solid var(--border); border-radius: 14px;
+    padding: 12px 14px; margin-bottom: 12px; box-shadow: var(--shadow-card);
+  }
+  .tp-std-summary-title {
+    font-size:14px; font-weight: 700; color: var(--text); margin-bottom: 8px;
+  }
+  .tp-task-row-card {
+    background: var(--surface); border: 1px solid var(--border); border-radius: 14px;
+    margin-bottom: 8px; overflow: hidden; box-shadow: 0 1px 4px rgba(11, 37, 89, 0.04);
+  }
+  .tp-task-row-main {
+    display: flex; align-items: center; gap: 12px; padding: 12px 13px; cursor: pointer;
+  }
+  .tp-check-circle {
+    width: 22px; height: 22px; border-radius: 50%; border: 2px solid #CBD5E1;
+    background: var(--surface); display: grid; place-items: center; flex-shrink: 0;
+    font-size:11px; font-weight: 800; color: #FFFFFF; transition: all 0.2s var(--ease-fluid);
+  }
+  .tp-task-row-card.done .tp-check-circle { background: var(--green); border-color: var(--green); }
+  .tp-task-text { flex: 1; min-width: 0; }
+  .tp-task-title { font-size:14px; font-weight: 700; color: var(--text); line-height: 1.28; }
+  .tp-task-row-card.done .tp-task-title { color: var(--muted); text-decoration: line-through; font-weight: 600; }
+  .tp-task-sub { font-size:12px; color: var(--muted); margin-top: 2px; }
+  .tp-proof-chip {
+    display: inline-flex; align-items: center; gap: 4px; margin-top: 5px;
+    font-size:11px; font-weight: 600; color: var(--muted);
+    background: var(--surface-2); border: 1px solid var(--border);
+    padding: 2px 7px; border-radius: 6px;
+  }
+  .tp-chevron-btn {
+    background: transparent; border: none; color: #94A3B8; padding: 4px;
+    cursor: pointer; display: grid; place-items: center; flex-shrink: 0;
+    transition: transform 0.2s ease;
+  }
+  .tp-chevron-btn.open { transform: rotate(180deg); color: var(--primary); }
+  .info-drawer {
+    background: var(--surface-2); border-top: 1px solid var(--hairline);
+    padding: 10px 14px; font-size:12px; color: var(--text);
+  }
+  .info-drawer-head { font-size:11px; font-weight: 800; text-transform: uppercase; color: var(--muted); margin-bottom: 4px; }
+  .step-list { margin: 0; padding-left: 18px; }
+  .tp-drawer-proof-row {
+    display: flex; align-items: center; gap: 8px; margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--hairline);
+  }
+
+  /* Earn Money — Tight Two-Column Opportunity Board (Matches Render Screen 3) */
+  .tp-filter-pills { display: flex; gap: 6px; margin-top: 10px; flex-wrap: wrap; }
+  .tp-filter-pill {
+    border: 1px solid var(--border); background: var(--surface-2); color: var(--muted);
+    border-radius: 999px; padding: 5px 11px; font-size:12px; font-weight: 700; cursor: pointer; font-family: inherit;
+  }
+  .tp-filter-pill.active { background: var(--primary-dark); border-color: var(--primary-dark); color: #FFFFFF; }
+  .tp-job-card {
+    background: var(--surface); border: 1px solid var(--border); border-radius: 14px;
+    margin-bottom: 9px; overflow: hidden; box-shadow: 0 1px 4px rgba(11, 37, 89, 0.04);
+  }
+  .tp-job-grid {
+    display: grid; grid-template-columns: 1fr auto; gap: 10px; padding: 12px 13px; align-items: stretch;
+  }
+  .tp-job-left { min-width: 0; display: flex; flex-direction: column; justify-content: space-between; }
+  .tp-job-title { font-size:14px; font-weight: 800; color: var(--text); line-height: 1.25; }
+  .tp-job-desc { font-size:12px; color: var(--muted); margin: 3px 0 8px; line-height: 1.35; }
+  .tp-job-meta { font-size:11px; color: var(--muted); font-weight: 600; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+  .tp-job-right {
+    display: flex; flex-direction: column; align-items: flex-end; justify-content: space-between; gap: 6px; min-width: 82px;
+  }
+  .tp-job-price { font-size:16px; font-weight: 800; color: var(--text); }
+
+  /* My Wallet — Hero Inside Blue Band + Split + Stacked Bar + Ledger (Matches Render Screen 4) */
+  .tp-wallet-hero {
+    display: flex; align-items: baseline; justify-content: space-between; gap: 10px;
+    padding: 6px 0 0; color: #FFFFFF;
+  }
+  .tp-wallet-hero .val { font-size:28px; font-weight: 800; line-height: 1.05; letter-spacing: -0.03em; }
+  .tp-wallet-hero .lbl { font-size:12px; color: rgba(255,255,255,0.82); font-weight: 600; }
+  .tp-wallet-split { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .tp-split-col { display: flex; flex-direction: column; gap: 2px; }
+  .tp-split-lbl { font-size:11px; font-weight: 700; color: var(--muted); display: flex; align-items: center; gap: 5px; }
+  .tp-split-val { font-size:18px; font-weight: 800; color: var(--text); }
+  .tp-split-sub { font-size:11px; color: var(--muted); }
+  .tp-dot { width: 7px; height: 7px; border-radius: 50%; display: inline-block; }
+  .tp-dot.green { background: var(--green); }
+  .tp-dot.amber { background: var(--amber); }
+  .tp-dot.blue { background: var(--primary); }
+  .tp-dot.navy { background: var(--primary-dark); }
+  .tp-stack-bar { display: flex; height: 9px; border-radius: 999px; overflow: hidden; background: var(--surface-2); margin: 9px 0; }
+  .tp-stack-seg { height: 100%; }
+  .tp-stack-legend { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; font-size:12px; }
+  .tp-stack-leg-item { display: flex; flex-direction: column; gap: 2px; }
+  .tp-stack-leg-lbl { font-size:11px; color: var(--muted); display: flex; align-items: center; gap: 4px; font-weight: 600; }
+  .tp-stack-leg-val { font-size:12px; font-weight: 800; color: var(--text); }

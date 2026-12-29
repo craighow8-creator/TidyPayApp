@@ -1,0 +1,366 @@
+{
+  "entities": {
+    "UserLink": {
+      "title": "UserLink",
+      "description": "Private lookup mapping an authenticated Google UID to their active household and role.",
+      "type": "object",
+      "properties": {
+        "householdId": { "type": "string", "description": "Active household document ID." },
+        "role": { "type": "string", "enum": ["parent", "child"] },
+        "linkedChildId": { "type": "string", "description": "Child profile ID when role is child." },
+        "displayName": { "type": "string" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp via FieldValue.serverTimestamp()." }
+      },
+      "required": ["householdId", "role", "updatedAt"]
+    },
+    "Household": {
+      "title": "Household",
+      "description": "Shared household configuration (no PIN hashes; those live in parentPrivate/security).",
+      "type": "object",
+      "properties": {
+        "familyName": { "type": "string" },
+        "ownerUid": { "type": "string" },
+        "currencySymbol": { "type": "string" },
+        "pointsPerPound": { "type": "integer" },
+        "weeklyBudgetPence": { "type": "integer" },
+        "standardsUnlockDays": { "type": "integer" },
+        "payoutSchedule": { "type": "string", "enum": ["WEEKLY_FRIDAY", "WEEKLY_SUNDAY", "MONTHLY", "FLEXIBLE"] },
+        "schoolCalendarRegionId": { "type": "string" },
+        "spendSplitPct": { "type": "integer" },
+        "saveSplitPct": { "type": "integer" },
+        "giveSplitPct": { "type": "integer" },
+        "savingsInterestRateBps": { "type": "integer" },
+        "parentMatchPercent": { "type": "integer" },
+        "allowanceEnabled": { "type": "boolean" },
+        "weeklyAllowancePence": { "type": "integer" },
+        "allowanceRequiresStandards": { "type": "boolean" },
+        "streakBonusPence": { "type": "integer" },
+        "sharedGoalTitle": { "type": "string" },
+        "sharedGoalTargetPence": { "type": "integer" },
+        "sharedGoalSavedPence": { "type": "integer" },
+        "sharedGoalActive": { "type": "boolean" },
+        "autoPaydayEnabled": { "type": "boolean" },
+        "autoPaydayDayOfWeek": { "type": "integer" },
+        "autoPaydayHour": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp via FieldValue.serverTimestamp()." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp via FieldValue.serverTimestamp()." }
+      },
+      "required": ["familyName", "ownerUid", "currencySymbol", "pointsPerPound", "createdAt", "updatedAt"]
+    },
+    "ParentPrivate": {
+      "title": "ParentPrivate",
+      "description": "Parent-only PIN and recovery code hashes isolated from child member access.",
+      "type": "object",
+      "properties": {
+        "pinHash": { "type": "string" },
+        "pinSalt": { "type": "string" },
+        "recoveryCodeHash": { "type": "string" },
+        "recoveryCodeSalt": { "type": "string" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["updatedAt"]
+    },
+    "HouseholdMember": {
+      "title": "HouseholdMember",
+      "description": "Authenticated household member with role and optional linked child profile.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string" },
+        "role": { "type": "string", "enum": ["parent", "child"] },
+        "linkedChildId": { "type": "string" },
+        "displayName": { "type": "string" },
+        "inviteCode": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "role", "linkedChildId", "createdAt", "updatedAt"]
+    },
+    "Invite": {
+      "title": "Invite",
+      "description": "Short-lived (15-min) single-use high-entropy invite token for co-parent or child device pairing.",
+      "type": "object",
+      "properties": {
+        "householdId": { "type": "string" },
+        "householdName": { "type": "string" },
+        "role": { "type": "string", "enum": ["parent", "child"] },
+        "linkedChildId": { "type": "string" },
+        "createdByUid": { "type": "string" },
+        "redeemed": { "type": "boolean" },
+        "redeemedByUid": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "expiresAt": { "type": "string", "format": "date-time" },
+        "redeemedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["householdId", "role", "linkedChildId", "createdByUid", "redeemed", "createdAt", "expiresAt"]
+    },
+    "ChildProfile": {
+      "title": "ChildProfile",
+      "description": "Child profile metadata, savings goals, streaks, and schedule windows.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string" },
+        "initial": { "type": "string" },
+        "avatarColorHex": { "type": "string" },
+        "balancePence": { "type": "integer" },
+        "pointsBalance": { "type": "integer" },
+        "weeklyEarnedPence": { "type": "integer" },
+        "savedGoalPence": { "type": "integer" },
+        "savingsGoalName": { "type": "string" },
+        "savingsGoalTargetPence": { "type": "integer" },
+        "ageMode": { "type": "string", "enum": ["EXPLORER", "EARNER", "TEEN"] },
+        "auditBlockedDateKey": { "type": "string", "description": "Optional ISO date key hard-blocking daily unlocks until parent override." },
+        "auditBlockedReason": { "type": "string" },
+        "auditBlockedItemId": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" },
+        "updatedAtEpochMs": { "type": "integer" }
+      },
+      "required": ["name", "avatarColorHex", "createdAt", "updatedAt"]
+    },
+    "DailyStandard": {
+      "title": "DailyStandard",
+      "description": "Recurring daily expectation assigned to a child.",
+      "type": "object",
+      "properties": {
+        "childId": { "type": "string" },
+        "title": { "type": "string" },
+        "period": { "type": "string", "enum": ["MORNING", "AFTER_SCHOOL", "EVENING"] },
+        "inProgressToday": { "type": "boolean" },
+        "completedToday": { "type": "boolean" },
+        "verifiedByParent": { "type": "boolean" },
+        "flaggedNote": { "type": "string" },
+        "rewardPence": { "type": "integer" },
+        "requiresPhotoProof": { "type": "boolean" },
+        "auditStatus": { "type": "string", "enum": ["NONE", "FAILED", "OVERRIDDEN_VOID", "OVERRIDDEN_APPROVED", "OVERRIDDEN_BONUS"] },
+        "auditNote": { "type": "string" },
+        "auditBeforeCapturedAtMs": { "type": "integer" },
+        "auditAfterCapturedAtMs": { "type": "integer" },
+        "auditLoggedAtMs": { "type": "integer" },
+        "auditDateKey": { "type": "string" },
+        "auditPrevCompleted": { "type": "boolean" },
+        "auditBeforeThumbId": { "type": "string" },
+        "auditAfterThumbId": { "type": "string" },
+        "progressDateKey": { "type": "string", "description": "Local ISO calendar date (YYYY-MM-DD) for today's completion state." },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" },
+        "updatedAtEpochMs": { "type": "integer" }
+      },
+      "required": ["childId", "title", "period", "createdAt", "updatedAt"]
+    },
+    "ChoreJob": {
+      "title": "ChoreJob",
+      "description": "Household chore job with claim/submission/approval lifecycle.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string" },
+        "category": { "type": "string" },
+        "rewardPence": { "type": "integer" },
+        "rewardPoints": { "type": "integer" },
+        "status": { "type": "string", "enum": ["PROPOSED", "AVAILABLE", "CLAIMED", "IN_PROGRESS", "AWAITING_APPROVAL", "APPROVED"] },
+        "assignedChildId": { "type": "string" },
+        "claimedByChildId": { "type": "string" },
+        "screenTimeMinutes": { "type": "integer", "description": "Optional screen-time bonus minutes (0..1440)." },
+        "kidProposal": { "type": "boolean" },
+        "proposedByChildId": { "type": "string" },
+        "requiresPhotoProof": { "type": "boolean" },
+        "auditStatus": { "type": "string", "enum": ["NONE", "FAILED", "OVERRIDDEN_VOID", "OVERRIDDEN_APPROVED", "OVERRIDDEN_BONUS"] },
+        "auditNote": { "type": "string" },
+        "auditBeforeCapturedAtMs": { "type": "integer" },
+        "auditAfterCapturedAtMs": { "type": "integer" },
+        "auditLoggedAtMs": { "type": "integer" },
+        "auditDateKey": { "type": "string" },
+        "auditPrevStatus": { "type": "string" },
+        "auditBeforeThumbId": { "type": "string" },
+        "auditAfterThumbId": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" },
+        "updatedAtEpochMs": { "type": "integer" }
+      },
+      "required": ["title", "status", "rewardPence", "createdAt", "updatedAt"]
+    },
+    "RewardItem": {
+      "title": "RewardItem",
+      "description": "Reward catalog entry managed by parents.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string" },
+        "category": { "type": "string" },
+        "costPence": { "type": "integer" },
+        "costPoints": { "type": "integer" },
+        "active": { "type": "boolean" },
+        "screenTimeMinutes": { "type": "integer", "description": "Optional screen-time bank minutes credited on redemption (0..1440)." },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" },
+        "updatedAtEpochMs": { "type": "integer" }
+      },
+      "required": ["title", "costPence", "createdAt", "updatedAt"]
+    },
+    "WalletTransaction": {
+      "title": "WalletTransaction",
+      "description": "Immutable append-only ledger transaction with deterministic ID to prevent double-payouts.",
+      "type": "object",
+      "properties": {
+        "childId": { "type": "string" },
+        "childName": { "type": "string" },
+        "title": { "type": "string" },
+        "type": { "type": "string" },
+        "amountPence": { "type": "integer" },
+        "pointsDelta": { "type": "integer" },
+        "status": { "type": "string", "enum": ["COMPLETED", "PENDING_FULFILLMENT", "FULFILLED", "REFUNDED"] },
+        "rewardId": { "type": "string" },
+        "spendCategory": { "type": "string" },
+        "screenTimeMinutes": { "type": "integer", "description": "Optional screen-time minutes logged/credited (0..1440)." },
+        "createdByUid": { "type": "string" },
+        "createdAtEpochMs": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["childId", "title", "type", "amountPence", "pointsDelta", "status", "createdByUid", "createdAtEpochMs", "createdAt"]
+    },
+    "SpotCheck": {
+      "title": "SpotCheck",
+      "description": "Spot check request and status metadata (proof photos stay local or Nearby).",
+      "type": "object",
+      "properties": {
+        "childId": { "type": "string" },
+        "room": { "type": "string" },
+        "status": { "type": "string", "enum": ["REQUESTED", "SUBMITTED", "PASSED"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["childId", "room", "status", "createdAt", "updatedAt"]
+    },
+    "IssueLog": {
+      "title": "IssueLog",
+      "description": "Behaviour or issue entry with optional child appeal.",
+      "type": "object",
+      "properties": {
+        "childId": { "type": "string" },
+        "title": { "type": "string" },
+        "deductionPence": { "type": "integer" },
+        "appealStatus": { "type": "string", "enum": ["NONE", "APPEALED", "RESOLVED"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["childId", "title", "appealStatus", "createdAt", "updatedAt"]
+    },
+    "BehaviorPreset": {
+      "title": "BehaviorPreset",
+      "description": "Reusable bonus/deduction preset managed by parents.",
+      "type": "object",
+      "properties": {
+        "label": { "type": "string" },
+        "amountPence": { "type": "integer" },
+        "positive": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["label", "amountPence", "positive", "createdAt", "updatedAt"]
+    },
+    "BehaviorNotice": {
+      "title": "BehaviorNotice",
+      "description": "In-app notice sent to a child profile.",
+      "type": "object",
+      "properties": {
+        "childId": { "type": "string" },
+        "label": { "type": "string" },
+        "amountPence": { "type": "integer" },
+        "dismissed": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["childId", "label", "dismissed", "createdAt", "updatedAt"]
+    },
+    "WishItem": {
+      "title": "WishItem",
+      "description": "Child savings wish list item.",
+      "type": "object",
+      "properties": {
+        "childId": { "type": "string" },
+        "title": { "type": "string" },
+        "targetPence": { "type": "integer" },
+        "category": { "type": "string" },
+        "purchased": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["childId", "title", "targetPence", "createdAt", "updatedAt"]
+    },
+    "PerkProposal": {
+      "title": "PerkProposal",
+      "description": "Reward proposal submitted by a child for parent review.",
+      "type": "object",
+      "properties": {
+        "childId": { "type": "string" },
+        "title": { "type": "string" },
+        "status": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["childId", "title", "status", "createdAt", "updatedAt"]
+    },
+    "ChildTxSettlement": {
+      "title": "ChildTxSettlement",
+      "description": "Immutable once-only parent settlement lock recording that a child-authored transaction has been replayed onto the authoritative child profile.",
+      "type": "object",
+      "properties": {
+        "txId": { "type": "string" },
+        "childId": { "type": "string" },
+        "settledByUid": { "type": "string" },
+        "outcome": { "type": "string", "enum": ["APPLIED", "DECLINED"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["txId", "childId", "settledByUid", "outcome", "createdAt"]
+    },
+    "AuditPhoto": {
+      "title": "AuditPhoto",
+      "description": "Compressed Before/After Parent Audit JPEG thumbnail (<= 88 KB base64) synced to linked child devices.",
+      "type": "object",
+      "properties": {
+        "photoId": { "type": "string" },
+        "itemType": { "type": "string", "enum": ["standard", "chore"] },
+        "itemId": { "type": "string" },
+        "childId": { "type": "string" },
+        "slot": { "type": "string", "enum": ["before", "after"] },
+        "capturedAtEpochMs": { "type": "integer" },
+        "jpegBase64": { "type": "string", "description": "Compressed JPEG thumbnail encoded as Base64 (<= 88,000 chars)." },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["photoId", "itemType", "itemId", "childId", "slot", "capturedAtEpochMs", "jpegBase64", "createdAt"]
+    },
+    "PushToken": {
+      "title": "PushToken",
+      "description": "Optional FCM device registration token used by a future Cloud Function to deliver closed-app parent completion alerts.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string" },
+        "role": { "type": "string", "enum": ["parent", "child"] },
+        "platform": { "type": "string", "enum": ["android"] },
+        "fcmToken": { "type": "string" },
+        "approvalAlertsEnabled": { "type": "boolean" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "role", "platform", "fcmToken", "approvalAlertsEnabled", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{uid}": { "schema": { "$ref": "#/entities/UserLink" }, "description": "Private user-to-household lookup." },
+    "/invites/{code}": { "schema": { "$ref": "#/entities/Invite" }, "description": "Short-lived single-use high-entropy invite tokens (hardened with Cloud Function rate limiting + App Check when backend functions are deployed)." },
+    "/households/{householdId}": { "schema": { "$ref": "#/entities/Household" }, "description": "Shared household settings." },
+    "/households/{householdId}/parentPrivate/{docId}": { "schema": { "$ref": "#/entities/ParentPrivate" }, "description": "Parent-only PIN/recovery hashes." },
+    "/households/{householdId}/members/{uid}": { "schema": { "$ref": "#/entities/HouseholdMember" }, "description": "Household membership & RBAC roles." },
+    "/households/{householdId}/children/{childId}": { "schema": { "$ref": "#/entities/ChildProfile" }, "description": "Child profiles." },
+    "/households/{householdId}/standards/{stdId}": { "schema": { "$ref": "#/entities/DailyStandard" }, "description": "Daily Standards." },
+    "/households/{householdId}/chores/{choreId}": { "schema": { "$ref": "#/entities/ChoreJob" }, "description": "Household chores." },
+    "/households/{householdId}/rewards/{rewardId}": { "schema": { "$ref": "#/entities/RewardItem" }, "description": "Rewards catalog." },
+    "/households/{householdId}/transactions/{txId}": { "schema": { "$ref": "#/entities/WalletTransaction" }, "description": "Append-only ledger transactions." },
+    "/households/{householdId}/spotChecks/{spotCheckId}": { "schema": { "$ref": "#/entities/SpotCheck" }, "description": "Spot checks metadata." },
+    "/households/{householdId}/issues/{issueId}": { "schema": { "$ref": "#/entities/IssueLog" }, "description": "Issues and appeals." },
+    "/households/{householdId}/behaviorPresets/{presetId}": { "schema": { "$ref": "#/entities/BehaviorPreset" }, "description": "Behaviour presets." },
+    "/households/{householdId}/notices/{noticeId}": { "schema": { "$ref": "#/entities/BehaviorNotice" }, "description": "Child notices." },
+    "/households/{householdId}/wishItems/{wishId}": { "schema": { "$ref": "#/entities/WishItem" }, "description": "Savings wish list." },
+    "/households/{householdId}/perkProposals/{proposalId}": { "schema": { "$ref": "#/entities/PerkProposal" }, "description": "Child reward proposals." },
+    "/households/{householdId}/childTxSettlements/{txId}": { "schema": { "$ref": "#/entities/ChildTxSettlement" }, "description": "Immutable once-only settlement locks for child-authored transactions." },
+    "/households/{householdId}/auditPhotos/{photoId}": { "schema": { "$ref": "#/entities/AuditPhoto" }, "description": "Compressed Before/After Parent Audit photo thumbnails." },
+    "/households/{householdId}/pushTokens/{deviceId}": { "schema": { "$ref": "#/entities/PushToken" }, "description": "FCM push tokens for parent completion alerts." }
+  }
+}

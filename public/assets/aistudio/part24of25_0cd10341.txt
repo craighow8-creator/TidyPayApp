@@ -1,0 +1,347 @@
+      if (amtXp <= 0) { showToast('Nothing in Savings Vault to move back.'); return; }
+      kid.savedGoalXp -= amtXp;
+      kid.xp = (Number(kid.xp) || 0) + amtXp;
+      saveState();
+      showToast(`Moved ${xpToGBP(amtXp)} back to spendable balance.`);
+      render();
+    }
+    else if (action === 'markCyclePaid') { markCyclePaid(a); }
+    else if (action === 'quickShare') { triggerQuickShare(); }
+    else if (action === 'waShare') { openWhatsAppShare(); }
+    else if (action === 'toggleExcuse') {
+      const rec = ensureDayRecord(ui.auditDateStr || getTodayStr(), a);
+      rec.excused = !rec.excused;
+      saveState();
+      showToast(rec.excused ? `Credited ${ui.auditDateStr || 'today'} for ${state.kids[a].name}` : `Removed excuse for ${state.kids[a].name}`);
+      render();
+    }
+    else if (action === 'addBonusJob') {
+      const icon = document.getElementById('newJobIcon').value.trim() || '✨';
+      const title = document.getElementById('newJobTitle').value.trim();
+      const rule = document.getElementById('newJobRule').value.trim() || 'Complete to family standard';
+      const xp = parseInt(document.getElementById('newJobXp').value, 10) || 50;
+      const capType = document.getElementById('newJobCapType').value;
+      const capMax = parseInt(document.getElementById('newJobCapMax').value, 10) || 1;
+      const cooldownHours = parseInt(document.getElementById('newJobCooldown').value, 10) || 0;
+      if (!title) { showToast('Enter a job title first.'); return; }
+      state.bonusJobs.unshift({
+        id: 'bj_' + Date.now(),
+        tier: (document.getElementById('newJobTier') || {}).value || 'chore',
+        icon,
+        title,
+        rule,
+        steps: [rule],
+        xp,
+        capType,
+        capMax,
+        cooldownHours,
+        cooldownUntil: 0,
+        lastApprovedBy: '',
+        active: true
+      });
+      saveState();
+      showToast(`Added "${title}" (+${xp} XP)`);
+      render();
+    }
+    else if (action === 'editJob') { ui.editingJobId = a; render(); }
+    else if (action === 'cancelEditJob') { ui.editingJobId = null; render(); }
+    else if (action === 'saveEditJob') {
+      const job = state.bonusJobs.find(j => j.id === a);
+      if (!job) return;
+      job.icon = document.getElementById(`editIcon_${a}`).value.trim() || '⚡';
+      job.title = document.getElementById(`editTitle_${a}`).value.trim() || job.title;
+      job.rule = document.getElementById(`editRule_${a}`).value.trim() || job.rule;
+      job.xp = parseInt(document.getElementById(`editXp_${a}`).value, 10) || job.xp;
+      job.tier = document.getElementById(`editTier_${a}`).value || 'chore';
+      job.capType = document.getElementById(`editCapType_${a}`).value;
+      job.capMax = parseInt(document.getElementById(`editCapMax_${a}`).value, 10) || 1;
+      job.cooldownHours = parseInt(document.getElementById(`editCooldown_${a}`).value, 10) || 0;
+      ui.editingJobId = null;
+      saveState();
+      showToast('Bonus job updated!');
+      render();
+    }
+    else if (action === 'unlockJobNow') { unlockJobCooldownNow(a); }
+    else if (action === 'resetJobCap') {
+      const todayStr = getTodayStr();
+      const cycleKey = getPayCycleKey();
+      const job = state.bonusJobs.find(j => j.id === a);
+      if (job) {
+        job.cooldownUntil = 0;
+        job.lastApprovedBy = '';
+      }
+      state.claims = state.claims.filter(c => !(c.jobId === a && (c.dateStr === todayStr || c.cycleKey === cycleKey)));
+      saveState();
+      showToast('Cap & cooldown reset — job open again!');
+      render();
+    }
+    else if (action === 'toggleJobActive') {
+      const job = state.bonusJobs.find(j => j.id === a);
+      if (job) { job.active = !job.active; saveState(); render(); }
+    }
+    else if (action === 'deleteJob') {
+      const job = state.bonusJobs.find(j => j.id === a);
+      if (!job) return;
+      if (!confirm(`Delete "${job.title}" permanently?`)) return;
+      if (ui.editingJobId === a) ui.editingJobId = null;
+      state.bonusJobs = state.bonusJobs.filter(j => j.id !== a);
+      state._jobsMigratedV2 = true;
+      saveState();
+      showToast(`Deleted "${job.title}"`);
+      render();
+    }
+    else if (action === 'editRoutineTask') {
+      ui.editingRoutineId = a;
+      render();
+    }
+    else if (action === 'cancelEditRoutineTask') {
+      ui.editingRoutineId = null;
+      render();
+    }
+    else if (action === 'saveEditRoutineTask') {
+      const rt = state.routineTasks.find(t => t.id === a);
+      if (!rt) return;
+      const iconVal = document.getElementById(`editRtIcon_${a}`).value.trim() || '✅';
+      const titleVal = document.getElementById(`editRtTitle_${a}`).value.trim();
+      const descVal = document.getElementById(`editRtDesc_${a}`).value.trim();
+      const stepsRaw = document.getElementById(`editRtSteps_${a}`).value;
+      const kidVal = document.getElementById(`editRtKid_${a}`).value;
+      const periodVal = document.getElementById(`editRtPeriod_${a}`).value;
+      const schoolVal = document.getElementById(`editRtSchool_${a}`).value === 'true';
+      const teamVal = document.getElementById(`editRtTeam_${a}`).checked;
+      if (!titleVal) { showToast('Task title cannot be empty.'); return; }
+      const parsedSteps = stepsRaw.split('\n').map(s => s.trim()).filter(Boolean);
+      rt.icon = iconVal;
+      rt.title = titleVal;
+      rt.desc = descVal || titleVal;
+      rt.steps = parsedSteps.length ? parsedSteps : [rt.desc];
+      rt.kid = kidVal;
+      rt.period = periodVal;
+      rt.schoolOnly = schoolVal;
+      rt.sharedTeam = teamVal;
+      state._routineCustomized = true;
+      ui.editingRoutineId = null;
+      saveState();
+      showToast('Routine task updated!');
+      render();
+    }
+    else if (action === 'addRoutineTask') {
+      const icon = document.getElementById('newRtIcon').value.trim() || '✅';
+      const title = document.getElementById('newRtTitle').value.trim();
+      const desc = document.getElementById('newRtDesc').value.trim() || 'Complete daily standard';
+      const stepsRaw = document.getElementById('newRtSteps').value || '';
+      const parsedSteps = stepsRaw.split('\n').map(s => s.trim()).filter(Boolean);
+      const kid = document.getElementById('newRtKid').value;
+      const period = document.getElementById('newRtPeriod').value;
+      const schoolOnly = document.getElementById('newRtSchool').value === 'true';
+      const sharedTeam = document.getElementById('newRtTeam').checked;
+      if (!title) { showToast('Enter a task title first.'); return; }
+      state.routineTasks.push({
+        id: 'rt_' + Date.now(),
+        icon,
+        period,
+        title,
+        desc,
+        steps: parsedSteps.length ? parsedSteps : [desc],
+        schoolOnly,
+        kid,
+        sharedTeam
+      });
+      state._routineCustomized = true;
+      saveState();
+      showToast('Routine task added!');
+      render();
+    }
+    else if (action === 'deleteRoutineTask') {
+      if (ui.editingRoutineId === a) ui.editingRoutineId = null;
+      state.routineTasks = state.routineTasks.filter(t => t.id !== a);
+      state._routineCustomized = true;
+      saveState();
+      render();
+    }
+    else if (action === 'updateStdXp') {
+      state.standardsXp[a] = Math.max(0, parseInt(b, 10) || 0);
+      saveState();
+      showToast('Standards XP updated!');
+      render();
+    }
+    else if (action === 'updateWeeklyBudget') {
+      const gbp = Math.max(1, parseFloat(a) || 20);
+      state.weeklyBudgetXp = Math.round(gbp * 100);
+      saveState();
+      showToast(`Weekly budget set to £${gbp.toFixed(2)} per child`);
+      render();
+    }
+    else if (action === 'updatePayoutSchedule') {
+      state.payoutSchedule = a || 'weekly_friday';
+      saveState();
+      showToast('Payout schedule updated: ' + getPayoutScheduleLabel());
+      render();
+    }
+    else if (action === 'updateUnlockDays') {
+      state.standardsUnlockDays = Math.max(1, Math.min(7, parseInt(a, 10) || 5));
+      saveState();
+      showToast(`Pay Gate set to ${state.standardsUnlockDays} of 7 days`);
+      render();
+    }
+    else if (action === 'scaleJobsToBudget') {
+      const budget = getWeeklyBudgetXp();
+      const targetScale = budget / 2000;
+      const baseMap = {
+        bj_bin_black: 25, bj_bin_recycle: 25, bj_dust_living: 35, bj_pet_care: 35,
+        bj_patio_sweep: 40, bj_dishwasher_reset: 45, bj_kitchen_sides: 45, bj_hoover_down: 50,
+        bj_mop_down: 50, bj_bed_sheets: 60, bj_toilet: 70, bj_mop_up: 75,
+        bj_skirting_sills: 75, bj_hoover_up: 100, bj_fridge_clean: 100, bj_laundry_full: 125,
+        bj_car_interior: 125, bj_bath: 125, bj_garden_poo: 125
+      };
+      (state.bonusJobs || []).forEach(j => {
+        if (j && baseMap[j.id] != null) {
+          j.xp = Math.max(10, Math.round((baseMap[j.id] * targetScale) / 5) * 5);
+        }
+      });
+      saveState();
+      showToast(`Scaled all 19 job prices to ${xpToGBP(budget)} budget!`);
+      render();
+    }
+    else if (action === 'applyManualGbp') {
+      const kidId = document.getElementById('adjKid').value;
+      const gbp = parseFloat(document.getElementById('adjGbp').value) || 0;
+      const delta = Math.round(gbp * 100);
+      const reason = document.getElementById('adjReason').value.trim() || 'Manual adjustment';
+      if (!delta) return;
+      state.kids[kidId].xp = Math.max(0, state.kids[kidId].xp + delta);
+      state.history.unshift({
+        id: 'h_' + Date.now(),
+        text: `${state.kids[kidId].name} ${delta > 0 ? '+' : '-'}${formatGBP(Math.abs(delta) / 100)} (${reason})`,
+        time: formatDateNice()
+      });
+      saveState();
+      showToast(`Updated ${state.kids[kidId].name}'s balance!`);
+      render();
+    }
+    else if (action === 'updateSyncUrl') {
+      syncConfig.workerUrl = a.trim();
+      saveSyncConfig();
+    }
+    else if (action === 'updateSyncSecret') {
+      syncConfig.familySecret = a.trim();
+      saveSyncConfig();
+    }
+    else if (action === 'toggleAutoSync') {
+      syncConfig.autoSync = Boolean(a);
+      saveSyncConfig();
+    }
+    else if (action === 'pushCloud') { pushToCloud(false); }
+    else if (action === 'pullCloud') { pullFromCloud(false); }
+    else if (action === 'downloadHtmlFile') { downloadHtmlFile(); }
+    else if (action === 'exportCode') {
+      const payload = Object.assign({}, state, {
+        spotChecks: state.spotChecks.map(s => Object.assign({}, s, { photos: [] })),
+        issueLogs: (state.issueLogs || []).map(il => Object.assign({}, il, { photos: [] }))
+      });
+      const code = btoa(unescape(encodeURIComponent(JSON.stringify(payload))));
+      if (navigator.clipboard) {
+        navigator.clipboard.writeText(code).then(() => showToast('Sync code copied to clipboard!')).catch(() => prompt('Copy sync code:', code));
+      } else {
+        prompt('Copy sync code:', code);
+      }
+    }
+    else if (action === 'importCode') {
+      const pasted = prompt('Paste sync code from the other phone:');
+      if (!pasted) return;
+      try {
+        const decoded = JSON.parse(decodeURIComponent(escape(atob(pasted.trim()))));
+        if (decoded && decoded.kids) {
+          state = normalizeLoadedState(decoded);
+          saveState();
+          showToast('Synced latest household state!');
+          render();
+        }
+      } catch (e) {
+        showToast('Invalid sync code.');
+      }
+    }
+    else if (action === 'openRelinkModal') {
+      ui.relinkModalOpen = true;
+      ui.relinkOwner = deviceOwner || 'shared';
+      ui.relinkSecret = syncConfig.familySecret || '';
+      ui.relinkWipeLocal = false;
+      render();
+    }
+    else if (action === 'closeRelinkModal') { ui.relinkModalOpen = false; render(); }
+    else if (action === 'pickRelinkOwner') { ui.relinkOwner = a; render(); }
+    else if (action === 'typeRelinkSecret') { ui.relinkSecret = a; }
+    else if (action === 'toggleRelinkWipe') { ui.relinkWipeLocal = Boolean(a); }
+    else if (action === 'confirmRelinkDevice') {
+      const secret = (ui.relinkSecret || '').trim();
+      if (!secret) { showToast('Please enter your FAMILY_SECRET first.'); return; }
+      deviceOwner = ui.relinkOwner || 'shared';
+      saveDeviceOwner(deviceOwner);
+      if (state.kids[deviceOwner]) ui.profile = deviceOwner;
+      if (ui.relinkWipeLocal) {
+        try { localStorage.removeItem(STORAGE_KEY); } catch (e) {}
+      }
+      syncConfig.familySecret = secret;
+      syncConfig.autoSync = true;
+      saveSyncConfig();
+      ui.relinkModalOpen = false;
+      showToast('🔄 Device re-linked — pulling latest data...');
+      pullFromCloud(false);
+    }
+    else if (action === 'openAddChildModal') {
+      ui.addChildModalOpen = true;
+      ui.editingChildId = null;
+      ui.addChildName = '';
+      ui.addChildDob = '';
+      ui.addChildColor = '#1769D2';
+      render();
+      setTimeout(() => {
+        const el = document.getElementById('addChildNameInput');
+        if (el) el.focus({ preventScroll: true });
+      }, 30);
+    }
+    else if (action === 'openEditChildModal') {
+      const k = state.kids[a];
+      if (!k) return;
+      ui.addChildModalOpen = true;
+      ui.editingChildId = a;
+      ui.addChildName = k.name || '';
+      ui.addChildDob = loadLocalDobs()[a] || '';
+      ui.addChildColor = k.avatarColor || '#1769D2';
+      render();
+    }
+    else if (action === 'closeAddChildModal') { ui.addChildModalOpen = false; render(); }
+    else if (action === 'typeAddChildName') { ui.addChildName = a; }
+    else if (action === 'typeAddChildDob') { ui.addChildDob = a; }
+    else if (action === 'downloadSafetyBackup') { downloadSafetyBackup(); }
+    else if (action === 'pickAddChildColor') { ui.addChildColor = a; render(); }
+    else if (action === 'confirmAddChild') { addChildProfile(); }
+    else if (action === 'deleteChildProfile') {
+      const target = state.kids[a];
+      if (!target) return;
+      if (!confirm(`Remove ${target.name}'s profile?`)) return;
+      delete state.kids[a];
+      reconcileDeviceOwner();
+      saveState();
+      showToast(`Removed ${target.name}`);
+      render();
+    }
+    else if (action === 'addChildProfile') { ui.addChildModalOpen = true; ui.addChildName = ''; render(); }
+    else if (action === 'onbNext') { ui.onboardingStep = Number(a) || 1; render(); }
+    else if (action === 'onbTypePin') { ui.onbPin = a; }
+    else if (action === 'onbTogglePin') { ui.onbShowPin = !ui.onbShowPin; render(); }
+    else if (action === 'onbToStep4') { if (!(ui.onbChildName || '').trim()) { showToast('Enter a name first.'); return; } ui.onboardingStep = 4; render(); }
+    else if (action === 'onbPickStarter') { ui.onbStarterMode = a; render(); }
+    else if (action === 'onbSavePin') {
+      const p = (ui.onbPin || '').trim();
+      if (p.length >= 4) {
+        state.pin = p;
+        saveState();
+        showToast('Admin PIN saved!');
+      } else if (p.length > 0) {
+        showToast('PIN must be 4–6 digits (or leave blank to keep current PIN).');
+        return;
+      }
+      ui.onboardingStep = 3;
+      render();
+    }

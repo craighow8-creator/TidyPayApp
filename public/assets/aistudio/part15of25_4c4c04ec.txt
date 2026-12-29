@@ -1,0 +1,288 @@
+              <div class="kid-select-grid">${getKidIds().map(id => `<button class="kid-choice ${ui.issueTargetKid === id ? 'selected' : ''}" onclick="window._act('pickIssueKid','${id}')">${escHtml(state.kids[id].name)}</button>`).join('')}</div>
+            </div>
+            <div class="field">
+              <label>2. Quick Issue Label</label>
+              <div class="reason-chips" style="margin-top:4px;">
+                ${issuePresets.map(ip => `
+                  <button class="chip ${ui.issueTitle === ip ? 'selected' : ''}" onclick="window._act('pickIssuePreset','${ip.replace(/'/g, "\'")}')">${ip}</button>
+                `).join('')}
+              </div>
+              <input type="text" placeholder="Issue title..." value="${escHtml(ui.issueTitle)}" oninput="window._act('typeIssueTitle', this.value)">
+            </div>
+            <div class="field">
+              <label>Notes (optional)</label>
+              <input type="text" placeholder="What needs sorting out..." value="${escHtml(ui.issueNotes)}" oninput="window._act('typeIssueNotes', this.value)">
+            </div>
+            <div class="field">
+              <label>3. Deduction (£ / 100 XP = £1)</label>
+              <div class="reason-chips" style="margin-top:4px;">
+                ${[0, 15, 25, 50, 100].map(amt => `
+                  <button class="chip ${Number(ui.issueXpPenalty) === amt ? 'selected' : ''}" onclick="window._act('pickIssueXp',${amt})">${amt === 0 ? '£0.00' : `-${amt} XP`}</button>
+                `).join('')}
+              </div>
+              <input type="number" min="0" step="5" value="${Number(ui.issueXpPenalty) || 0}" oninput="window._act('typeIssueXp', this.value)">
+            </div>
+            <div class="field">
+              <label>4. Photo Evidence (optional)</label>
+              ${ui.issuePhotos.length > 0 ? `
+                <div class="spot-photo-grid" style="margin:6px 0;">
+                  ${ui.issuePhotos.map((src, idx) => `
+                    <div class="spot-thumb-wrap">
+                      <img src="${src}" alt="Issue photo ${idx + 1}" onclick="window._act('openRawLightbox',${idx})">
+                      <button class="spot-thumb-del" onclick="window._act('removeIssuePhoto',${idx})">✕</button>
+                    </div>
+                  `).join('')}
+                </div>
+              ` : ''}
+              <label class="photo-picker-btn" style="margin-top:4px;">
+                <span>📷 Take Photo Evidence (${ui.issuePhotos.length}/6)</span>
+                <input type="file" accept="image/*" capture="environment" style="display:none;" onchange="window._handleIssuePhotos(this)">
+              </label>
+            </div>
+            <div style="display:flex;gap:8px;margin-top:12px;">
+              <button class="btn btn-block" onclick="window._act('closeIssueModal')">Cancel</button>
+              <button class="btn btn-red btn-block" onclick="window._act('submitIssueLog')">Log Issue</button>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    if (ui.spotModalOpen) {
+      const roomOptions = ['Bedroom', 'Kitchen', 'Bathroom', 'Garden', 'Hall / Stairs', 'Custom'];
+      html += `
+        <div class="modal-backdrop" onclick="window._act('closeSpotModal')">
+          <div class="modal-box" onclick="event.stopPropagation()">
+            <h3>📸 Request Photo Spot Check</h3>
+            <p style="font-size:12px;color:var(--muted);margin:0 0 10px;">Pops up at the top of their screen asking for photos.</p>
+            <div class="field">
+              <label>1. Who is this for?</label>
+              <div class="kid-select-grid">${getKidIds().map(id => `<button class="kid-choice ${ui.spotTargetKid === id ? 'selected' : ''}" onclick="window._act('pickSpotKid','${id}')">${escHtml(state.kids[id].name)}</button>`).join('')}</div>
+            </div>
+            <div class="field">
+              <label>2. Room / Area (Bedroom selected by default)</label>
+              <div class="reason-chips" style="margin-top:4px;">
+                ${roomOptions.map(rm => `
+                  <button class="chip ${ui.spotRoom === rm ? 'room-selected' : ''}" onclick="window._act('pickSpotRoom','${rm}')">${rm}</button>
+                `).join('')}
+              </div>
+            </div>
+            ${ui.spotRoom === 'Custom' ? `
+              <div class="field">
+                <label>Custom Room or Area</label>
+                <input type="text" placeholder="e.g. Landing, Desk, Laundry basket..." value="${escHtml(ui.spotCustomRoom)}" oninput="window._act('typeSpotCustom', this.value)">
+              </div>
+            ` : ''}
+            <div style="display:flex;gap:8px;margin-top:12px;">
+              <button class="btn btn-block" onclick="window._act('closeSpotModal')">Cancel</button>
+              <button class="btn btn-purple btn-block" onclick="window._act('sendSpotRequest')">📸 Send Request</button>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    if (ui.spotRejectId) {
+      const spotReasons = [
+        'Floor / bed still messy — redo & retake photos',
+        'Rubbish & cups still in room',
+        'Clothes still on floor / chair',
+        'Photos too blurry — take clearer ones'
+      ];
+      html += `
+        <div class="modal-backdrop" onclick="window._act('closeSpotReject')">
+          <div class="modal-box" onclick="event.stopPropagation()">
+            <h3>↩ Send Back Spot Check</h3>
+            <p style="font-size:12px;color:var(--muted);margin:0;">Re-opens the photo request on their screen with your note.</p>
+            <div class="reason-chips">
+              ${spotReasons.map(r => `
+                <button class="chip ${ui.spotRejectNote === r ? 'selected' : ''}" onclick="window._act('pickSpotRejectNote', '${r.replace(/'/g, "\'")}')">${r}</button>
+              `).join('')}
+            </div>
+            <div class="field">
+              <label>Or custom note</label>
+              <input type="text" value="${escHtml(ui.spotRejectNote)}" oninput="window._act('typeSpotRejectNote', this.value)">
+            </div>
+            <div style="display:flex;gap:8px;">
+              <button class="btn btn-block" onclick="window._act('closeSpotReject')">Cancel</button>
+              <button class="btn btn-red btn-block" onclick="window._act('confirmSpotReject')">Send Back</button>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    if (ui.pendingAdminRole) {
+      html += `
+        <div class="modal-backdrop pin-modal-backdrop" onclick="window._act('closePin')">
+          <div class="modal-box" onclick="event.stopPropagation()">
+            <h3>⚙️ Admin Access</h3>
+            <p style="font-size:12px;color:var(--muted);margin:0 0 10px;">Enter your Admin PIN</p>
+            <div class="field">
+              <input type="password" inputmode="numeric" maxlength="6" id="pinField" autocomplete="off" data-lpignore="true" data-form-type="other" value="${escHtml(ui.pinInput)}" placeholder="Enter PIN" oninput="window._act('pinType', this.value)" onkeydown="if(event.key==='Enter')window._act('submitPin')">
+            </div>
+            ${ui.pinError ? `<div style="color:#BE123C;font-size:12px;margin-bottom:8px;">${escHtml(ui.pinError)}</div>` : ''}
+            <div style="display:flex;gap:8px;">
+              <button class="btn btn-block" onclick="window._act('closePin')">Cancel</button>
+              <button class="btn btn-primary btn-block" onclick="window._act('submitPin')">Unlock</button>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    if (ui.rejectModalClaimId) {
+      const reasons = [
+        'Needs fresh black bin liner',
+        'Redo with clean water & bleach',
+        'Not folded & put away yet',
+        'Missed edges / corners',
+        'Full load / full bin only',
+        'Not done properly — please redo'
+      ];
+      html += `
+        <div class="modal-backdrop" onclick="window._act('closeReject')">
+          <div class="modal-box" onclick="event.stopPropagation()">
+            <h3>↩ Send Back Bonus Job</h3>
+            <p style="font-size:12px;color:var(--muted);margin:0;">Pick a quick reason. The job stays open so it can be redone properly.</p>
+            <div class="reason-chips">
+              ${reasons.map(r => `
+                <button class="chip ${ui.rejectReason === r && !ui.rejectCustom ? 'selected' : ''}" onclick="window._act('pickReason', '${r.replace(/'/g, "\'")}')">${r}</button>
+              `).join('')}
+            </div>
+            <div class="field">
+              <label>Or custom note (optional)</label>
+              <input type="text" placeholder="Write a quick note..." value="${escHtml(ui.rejectCustom)}" oninput="window._act('customReason', this.value)">
+            </div>
+            <div style="display:flex;gap:8px;">
+              <button class="btn btn-block" onclick="window._act('closeReject')">Cancel</button>
+              <button class="btn btn-red btn-block" onclick="window._act('confirmReject')">Send Back</button>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    if (ui.relinkModalOpen) {
+      html += renderRelinkModal();
+    }
+
+    if (ui.addChildModalOpen) {
+      html += renderAddChildModal();
+    }
+
+    if (ui.onboardingOpen) {
+      html += renderOnboardingWizard();
+    }
+
+
+    if (ui.confirmClaimJobId) {
+      const cj = state.bonusJobs.find(j => j.id === ui.confirmClaimJobId);
+      if (cj) {
+        const todayStr = getTodayStr();
+        const jpKey = `${ui.profile}_${todayStr}_${cj.id}`;
+        const jp = (state.jobProofs && state.jobProofs[jpKey]) || { before: '', after: '' };
+        const hasBefore = Boolean(jp.before);
+        html += `
+          <div class="modal-backdrop" onclick="window._act('closeConfirmClaim')">
+            <div class="modal-box" onclick="event.stopPropagation()">
+              <h3>Claim "${escHtml(cj.title)}"?</h3>
+              <p style="font-size:14px;color:var(--text);margin:0 0 8px;">
+                Pays <strong class="mono-num">${xpToGBP(cj.xp)}</strong> once approved. Take a live <strong>Before</strong> photo with your camera first so Admin can tell the job actually needed doing.
+              </p>
+              <div class="tp-ba-slot" style="margin-bottom:12px;">
+                <span class="tp-ba-lbl">Before Photo (Camera Only)</span>
+                ${hasBefore ? `<img src="${jp.before}" class="tp-ba-thumb" alt="Before proof" onclick="window._act('openLightboxDirect','${cj.id}','before')">` : ''}
+                <label class="btn btn-sm ${hasBefore ? '' : 'btn-primary'} btn-block" style="cursor:pointer;">
+                  📷 ${hasBefore ? 'Retake Before Photo' : 'Take Before Photo'}
+                  <input type="file" accept="image/*" capture="environment" style="display:none;" onchange="window._handleJobProofPhoto('${cj.id}','before',this)">
+                </label>
+              </div>
+              <p style="font-size:12px;color:var(--muted);margin:0 0 12px;">
+                Once claimed, it holds the slot for approval. You can still tap <strong>Release Job</strong> while pending if you change your mind.
+              </p>
+              <div style="display:flex;gap:8px;">
+                <button class="btn btn-block" onclick="window._act('closeConfirmClaim')">Cancel</button>
+                <button class="btn btn-primary btn-block" ${hasBefore ? '' : 'disabled'} onclick="window._act('confirmClaimJob')">${hasBefore ? 'Yes, Claim Job' : 'Before Photo Required'}</button>
+              </div>
+            </div>
+          </div>
+        `;
+      }
+    }
+
+    if (ui.lightboxSrc) {
+      html += `
+        <div class="modal-backdrop" onclick="window._act('closeLightbox')">
+          <div style="text-align:center;" onclick="event.stopPropagation()">
+            <img src="${ui.lightboxSrc}" class="lightbox-img" alt="Spot check photo">
+            <button class="btn btn-primary" onclick="window._act('closeLightbox')">Close Photo</button>
+          </div>
+        </div>
+      `;
+    }
+
+    app.innerHTML = html;
+    const nextAdminEl = app.querySelector('.admin-fullscreen');
+    const nextHistEl = app.querySelector('.history-sheet');
+    const nextAuditEl = app.querySelector('.child-audit-sheet');
+    if (nextHistEl) {
+      if (ui.historyFocusDate) {
+        const target = document.getElementById('hday_' + ui.historyFocusDate);
+        if (target) nextHistEl.scrollTop = Math.max(0, target.offsetTop - 84);
+        ui.historyFocusDate = null;
+      } else if (ui.historyResetScroll) {
+        nextHistEl.scrollTop = 0;
+        ui.historyResetScroll = false;
+      } else if (savedHistScroll > 0) {
+        nextHistEl.scrollTop = savedHistScroll;
+      }
+    }
+    if (nextAuditEl && savedAuditScroll > 0) {
+      nextAuditEl.scrollTop = savedAuditScroll;
+    }
+    if (nextAdminEl && savedAdminScroll > 0) {
+      nextAdminEl.scrollTop = savedAdminScroll;
+    } else if (!nextAdminEl && savedWindowScroll > 0) {
+      window.scrollTo(0, savedWindowScroll);
+    }
+    if (ui.pendingAdminRole) {
+      const pf = document.getElementById('pinField');
+      if (pf) pf.focus({ preventScroll: true });
+    }
+  }
+
+  function getSiblingRivalryData(cycleKey) {
+    const ids = getKidIds();
+    const palette = ['#1769D2', '#D97706', '#16A477', '#6D28D9', '#E11D48', '#0284C7'];
+    const rows = ids.map((id, idx) => {
+      const kid = state.kids[id];
+      const jobXp = getWeekApprovedJobXp(id, cycleKey);
+      const stats = getKidLongitudinalStats(id);
+      const quality = (state.claims || []).filter(c => c.kidId === id && c.status === 'approved' && c.cycleKey === cycleKey && c.quality === 'excellent').length;
+      return { id, name: kid.name, jobXp, streak: stats.currentStreak, quality, color: palette[idx % palette.length] };
+    });
+    const sumXp = rows.reduce((s, r) => s + r.jobXp, 0);
+    rows.forEach(r => { r.pct = sumXp > 0 ? Math.round((r.jobXp / sumXp) * 100) : Math.round(100 / Math.max(1, rows.length)); });
+    const sorted = rows.slice().sort((a, b) => b.jobXp - a.jobXp);
+    const top = sorted[0];
+    const second = sorted[1];
+    let statusBadge = 'Tied this week';
+    if (top && second && top.jobXp > second.jobXp) statusBadge = `${top.name} +${xpToGBP(top.jobXp - second.jobXp)}`;
+    else if (top && !second && top.jobXp > 0) statusBadge = `${top.name} leading`;
+    const topId = (top && top.jobXp > (second ? second.jobXp : 0)) ? top.id : null;
+    return { rows, sumXp, statusBadge, topId };
+  }
+
+  function getKidLongitudinalStats(kidId) {
+    const days = [];
+    let currentStreak = 0;
+    let streakBroken = false;
+    let earnedCount = 0;
+
+    for (let offset = 0; offset < 7; offset++) {
+      const dt = new Date();
+      dt.setDate(dt.getDate() - offset);
+      const ds = toLocalDateStr(dt);
+      const tasks = getTasksForKidAndDate(kidId, dt);
+      const rec = (state.dailyProgress[ds] && state.dailyProgress[ds][kidId]) || { completedIds: [], excused: false, forfeited: false };

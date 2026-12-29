@@ -1,0 +1,272 @@
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+              ${totalPendingAdmin > 0 ? `<span class="sky-dot"></span>` : ''}
+            </button>
+          </div>
+        </div>
+      `;
+    } else if (ui.kidTab === 'routine') {
+      if (standardsTasks.length === 0) {
+        html += `<div class="card" style="text-align:center;padding:20px 14px;">
+          <div style="font-size:15px;font-weight:800;margin-bottom:4px;">No daily standards yet</div>
+          <div style="font-size:12px;color:var(--muted);">Open Admin HQ → Jobs &amp; Setup to add your household's daily standards.</div>
+        </div>`;
+      }
+      headerInner = `
+        <div class="topbar">
+          <button type="button" class="sky-back-btn" onclick="window._act('setKidTab','home')">
+            <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg>
+            <span>Daily Standards</span>
+          </button>
+          <span class="sky-chip">${escHtml(formatDateNice(now))}</span>
+        </div>
+      `;
+    } else if (ui.kidTab === 'jobs') {
+      if (state.bonusJobs.filter(j => j.active).length === 0) {
+        html += `<div class="card" style="text-align:center;padding:20px 14px;">
+          <div style="font-size:15px;font-weight:800;margin-bottom:4px;">No earnable jobs yet</div>
+          <div style="font-size:12px;color:var(--muted);">Open Admin HQ → Jobs &amp; Setup to add chores or bonus jobs.</div>
+        </div>`;
+      }
+      headerInner = `
+        <div class="topbar">
+          <button type="button" class="sky-back-btn" onclick="window._act('setKidTab','home')">
+            <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg>
+            <span>Earn Money</span>
+          </button>
+          <span class="sky-chip">${holidayInfo.isHoliday ? 'Open All Day' : (getBonusJobTimeStatus(now).allowed ? 'Open Now' : 'From 3:40 PM')}</span>
+        </div>
+      `;
+    } else {
+      headerInner = `
+        <div class="topbar">
+          <button type="button" class="sky-back-btn" onclick="window._act('setKidTab','home')">
+            <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg>
+            <span>My Wallet</span>
+          </button>
+          <span style="width:32px;"></span>
+        </div>
+      `;
+    }
+
+    let html = `
+      <div class="app-shell">
+        <div class="sky-header-wrap ${ui.kidTab === 'shop' ? 'wallet-mode' : ''}">
+          ${headerInner}
+        </div>
+        <div class="content-pad">
+
+        ${ui.kidTab === 'home' ? `
+          <div class="tp-merged-hero">
+            <div class="tp-merged-profile">
+              <div class="tp-ph-left">
+                <div class="tp-ph-avatar-wrap">
+                  ${renderKidAvatar(activeKidObj, 40)}
+                  ${canChangePhoto ? `
+                    <button type="button" class="tp-ph-cam" title="Update profile photo" onclick="event.stopPropagation(); window._act('openProfilePhotoPicker','${activeId}')" aria-label="Change profile photo">
+                      <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
+                    </button>
+                  ` : ''}
+                </div>
+                <div class="tp-ph-meta">
+                  <div class="tp-ph-name">${escHtml(activeKidObj.name)}</div>
+                  <div class="tp-ph-sub">${statusText}</div>
+                </div>
+              </div>
+              ${(deviceOwner === 'shared' && kidIds.length > 1) ? `
+                <div class="tp-ph-right">
+                  <select aria-label="Switch child profile" onchange="window._act('setProfile', this.value)" style="padding:5px 10px;border-radius:999px;background:var(--surface-2);border:1px solid var(--border);color:var(--text);font-size:12px;font-weight:700;width:auto;">
+                    ${kidIds.map(id => `<option value="${id}" ${id === activeId ? 'selected' : ''}>${escHtml(state.kids[id].name)}</option>`).join('')}
+                  </select>
+                </div>
+              ` : ''}
+            </div>
+            ${renderDualThemeCheckpointMap(cycleKey)}
+          </div>
+          ${(() => {
+            const rv = getSiblingRivalryData(cycleKey);
+            return `
+              <div class="tp-rivalry-card">
+                <div class="tp-rivalry-head">
+                  <span class="tp-rivalry-title">Sibling Rivalry · Jobs Race</span>
+                  <span class="badge blue">${escHtml(rv.statusBadge)}</span>
+                </div>
+                <div class="tp-rivalry-bar">
+                  ${rv.rows.map(r => `<div style="width:${r.pct}%;background:${r.color};transition:width 0.3s var(--ease-fluid);"></div>`).join('')}
+                </div>
+                <div class="tp-rivalry-grid" style="grid-template-columns:repeat(${Math.min(2, rv.rows.length || 1)},1fr);">
+                  ${rv.rows.map(r => `
+                    <div class="tp-rivalry-col">
+                      <div class="tp-rivalry-name">
+                        <span>${escHtml(r.name)} ${r.id === rv.topId ? '👑' : ''}</span>
+                        <span class="mono-num">${xpToGBP(r.jobXp)}</span>
+                      </div>
+                      <div class="tp-rivalry-meta">
+                        <span>🔥 ${r.streak}d streak</span>
+                        <span>⭐ ${r.quality}</span>
+                      </div>
+                    </div>
+                  `).join('')}
+                </div>
+              </div>
+            `;
+          })()}
+        ` : ''}
+
+        ${!isEditable ? `
+          <div class="readonly-banner">
+            <div class="banner-head">
+              <span>🔒 Viewing ${activeKid.name} (Read-Only)</span>
+              <button class="btn btn-sm btn-primary" onclick="window._act('setProfile','${deviceOwner}')">Back to ${state.kids[deviceOwner].name}</button>
+            </div>
+            <p>You can check ${activeKid.name}'s progress here, but checkboxes, bonus job claims, and cashouts are locked on this phone.</p>
+          </div>
+        ` : ''}
+
+        ${kidOpenIssues.map(iss => {
+          const isAppealed = iss.appealStatus === 'appealed';
+          return `
+            <div class="banner feedback">
+              <div class="banner-head">
+                <span>${escHtml(iss.title)}</span>
+                <span class="badge ${isAppealed ? 'amber' : 'red'}">${isAppealed ? 'Appeal Sent' : 'Logged Issue'}</span>
+              </div>
+              <p style="margin-bottom:6px;">
+                ${iss.notes ? `<strong>Details:</strong> ${escHtml(iss.notes)} · ` : ''}
+                ${iss.xpDeduction > 0 ? `<strong>-${xpToGBP(iss.xpDeduction)}</strong>` : ''}
+                ${iss.xpDeduction > 0 && iss.forfeitAllowance ? ' · ' : ''}
+                ${iss.forfeitAllowance ? `<strong>Today's base allowance forfeited</strong>` : ''}
+              </p>
+              ${(iss.photos && iss.photos.length > 0) ? `
+                <div class="spot-photo-grid" style="margin:8px 0;">
+                  ${iss.photos.map((src, idx) => `
+                    <div class="spot-thumb-wrap">
+                      <img src="${src}" alt="Issue evidence ${idx + 1}" onclick="window._act('openIssueLightbox','${iss.id}',${idx})">
+                    </div>
+                  `).join('')}
+                </div>
+              ` : ''}
+              ${isAppealed ? `
+                <p style="font-size:12px;color:#92400E;"><strong>Appeal (${escHtml(iss.appealedAt)}):</strong> ${escHtml(iss.appealNote)}</p>
+              ` : (isEditable ? `
+                <div style="display:flex;gap:6px;margin-top:8px;">
+                  <input type="text" id="appealNote_${iss.id}" placeholder="Explain what you fixed to appeal..." style="flex:1;padding:8px 10px;font-size:12px;">
+                  <button class="btn btn-sm btn-primary" onclick="window._act('submitAppeal','${iss.id}')">Fixed It & Appeal</button>
+                </div>
+              ` : `<p style="font-size:12px;color:var(--muted);">Only ${activeKid.name} can submit an appeal from their phone.</p>`)}
+            </div>
+          `;
+        }).join('')}
+
+        ${kidSpotRequests.map(sc => {
+          const staged = ui.stagedSpotPhotos[sc.id] || [];
+          return `
+            <div class="spot-request-box">
+              <div class="spot-request-head">
+                <span>📸 Spot Check Requested — ${escHtml(sc.room)}</span>
+                <span class="badge purple">Requested</span>
+              </div>
+              <p style="margin:0;font-size:12px;color:var(--text);">
+                ${sc.note
+                  ? `<strong>Sent back:</strong> ${escHtml(sc.note)}`
+                  : `Take photos of your <strong>${escHtml(sc.room)}</strong> to show it's tidy (requested at ${escHtml(sc.requestedAt)}).`
+                }
+              </p>
+
+              ${isEditable ? `
+                ${staged.length > 0 ? `
+                  <div class="spot-photo-grid">
+                    ${staged.map((src, idx) => `
+                      <div class="spot-thumb-wrap">
+                        <img src="${src}" alt="Spot check photo ${idx + 1}" onclick="window._act('openLightbox','${sc.id}',${idx})">
+                        <button class="spot-thumb-del" title="Remove photo" onclick="window._act('removeStagedPhoto','${sc.id}',${idx})">✕</button>
+                      </div>
+                    `).join('')}
+                  </div>
+                ` : ''}
+
+                <label class="photo-picker-btn">
+                  <span>📷 ${staged.length > 0 ? `Take Another Photo (${staged.length}/6)` : 'Take Photo'}</span>
+                  <input type="file" accept="image/*" capture="environment" style="display:none;" onchange="window._handleSpotPhotos('${sc.id}', this)">
+                </label>
+
+                ${staged.length > 0 ? `
+                  <button class="btn btn-green btn-block" style="margin-top:8px;" onclick="window._act('submitSpotPhotos','${sc.id}')">
+                    ✓ Send ${staged.length} Photo${staged.length > 1 ? 's' : ''} to Admin
+                  </button>
+                ` : ''}
+              ` : `
+                <p style="margin:8px 0 0;font-size:12px;color:var(--muted);font-weight:700;">🔒 Waiting for ${activeKid.name} to upload photos from their phone.</p>
+              `}
+            </div>
+          `;
+        }).join('')}
+
+        ${kidSubmittedSpots.map(sc => `
+          <div class="banner" style="border-color:rgba(56,189,248,0.45);background:var(--accent-soft);">
+            <div class="banner-head">
+              <span>📸 Spot Check Sent (${escHtml(sc.room)})</span>
+              <span class="badge blue">Waiting Review</span>
+            </div>
+            <p>${sc.photos.length} photo(s) sent at ${escHtml(sc.submittedAt)} for Admin to check.</p>
+          </div>
+        `).join('')}
+
+        ${ui.showHelpGuide ? `
+          <div class="guide-box">
+            <div class="guide-title">
+              <span>ℹ️ How TidyPay Works</span>
+              <button class="btn btn-sm" onclick="window._act('toggleHelpGuide')">Hide</button>
+            </div>
+            <div class="guide-grid">
+              <div class="guide-item">
+                <span class="guide-ico">✓</span>
+                <div><strong>1. Daily Standards = Your £10 Base:</strong> TidyPay isn't a punishment — it's how you build real life skills, enjoy a clean space, and earn your own money. Complete your daily standards and you earn automatically — about £10 a week.</div>
+              </div>
+              <div class="guide-item">
+                <span class="guide-ico">⚡</span>
+                <div><strong>2. Earn Money = Real Money:</strong> Household chores and bonus jobs earn extra cash. Tap <strong>ⓘ</strong> for the steps, then <strong>Claim Done</strong>. Mum checks the quality before money is added — excellent work earns a +25% bonus.</div>
+              </div>
+              <div class="guide-item">
+                <span class="guide-ico">🏔️</span>
+                <div><strong>3. No Ceiling, Paid Every Friday:</strong> Standards are your base; jobs are where you earn more, with no weekly limit — you're paid what you genuinely earn. Your climb is your own race: beat your own best week, not your sibling's.</div>
+              </div>
+            </div>
+          </div>
+        ` : ''}
+
+        ${fridayPayday ? `
+          <div class="banner payday">
+            <div class="banner-head">
+              <span>Payday — Friday!</span>
+              <span class="badge amber">Payday</span>
+            </div>
+            <p><strong>${escHtml(activeKid.name)}</strong> has earned <strong>${xpToGBP(getTotalXp(activeKid.id))}</strong> from standards and approved jobs. Paid in cash today — anything earned after payday rolls into next Friday.</p>
+            <div class="banner-actions">
+              <button class="btn btn-sm btn-green" onclick="window._act('quickShare')">📲 Share Payout Summary</button>
+              <button class="btn btn-sm" onclick="window._act('waShare')">💬 WhatsApp Reminder</button>
+            </div>
+          </div>
+        ` : ''}
+
+        ${kidBehavNotices.map(bn => `
+          <div class="banner ${bn.xp > 0 ? 'behav-reward' : 'feedback'}">
+            <div class="banner-head">
+              <span>${bn.icon || (bn.xp > 0 ? '🌟' : '⚠️')} ${bn.xp > 0 ? `Bonus: +${xpToGBP(bn.xp)}` : `Deduction: -${xpToGBP(Math.abs(bn.xp))}`}</span>
+              ${isEditable ? `<button class="btn btn-sm" onclick="window._act('dismissBehavNotice','${bn.id}')">OK</button>` : ''}
+            </div>
+            <p><strong>${escHtml(bn.label)}</strong> · Logged at ${escHtml(bn.time)}</p>
+          </div>
+        `).join('')}
+
+        ${kidRejected.map(rc => `
+          <div class="banner feedback">
+            <div class="banner-head">
+              <span>↩ Sent Back: ${escHtml(rc.jobTitle)}</span>
+              ${isEditable ? `<button class="btn btn-sm" onclick="window._act('dismissRejected','${rc.id}')">OK</button>` : ''}
+            </div>
+            <p><strong>Reason:</strong> ${escHtml(rc.reason)} — job is open again to redo properly.</p>
+          </div>
+        `).join('')}
+
+        ${false ? `
+        <div class="stats-grid" style="grid-template-columns:1fr;">

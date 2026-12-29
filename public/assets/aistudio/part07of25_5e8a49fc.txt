@@ -1,0 +1,423 @@
+    const unlock = getAfternoonUnlockInfo(dateObj);
+    if (mins < unlock.mins) {
+      return {
+        allowed: false,
+        lockedReason: `Bonus jobs unlock at ${unlock.label} on school days (or any time during school holidays).`,
+        badgeText: `🔒 From ${unlock.label}`
+      };
+    }
+    return { allowed: true, lockedReason: '', badgeText: '' };
+  }
+
+  function getRoutineTimeStatus(task, dateObj = new Date()) {
+    if (!task || !isSchoolAttendanceDay(dateObj)) {
+      return { allowed: true, lockedReason: '', badgeText: '' };
+    }
+    const mins = dateObj.getHours() * 60 + dateObj.getMinutes();
+    const morningCutoff = 9 * 60 + 10;
+    const unlock = getAfternoonUnlockInfo(dateObj);
+    const period = task.period || 'after_school';
+
+    if (period === 'morning') {
+      if (mins > morningCutoff) {
+        return {
+          allowed: false,
+          lockedReason: 'Morning tasks closed at 9:10 AM on school days.',
+          badgeText: '⏰ Past 9:10 AM'
+        };
+      }
+      return { allowed: true, lockedReason: '', badgeText: '' };
+    }
+
+    if (mins < unlock.mins) {
+      return {
+        allowed: false,
+        lockedReason: `Unlocks at ${unlock.label} once home from school.`,
+        badgeText: `🔒 From ${unlock.label}`
+      };
+    }
+    return { allowed: true, lockedReason: '', badgeText: '' };
+  }
+
+  function getTasksForKidAndDate(kidId, dateObj = new Date()) {
+    const school = isSchoolAttendanceDay(dateObj);
+    return state.routineTasks.filter(t => {
+      if (t.kid !== 'all' && t.kid !== kidId) return false;
+      if (t.schoolOnly && !school) return false;
+      return true;
+    });
+  }
+
+  function ensureDayRecord(dateStr, kidId) {
+    if (!state.dailyProgress[dateStr]) state.dailyProgress[dateStr] = {};
+    if (!state.dailyProgress[dateStr][kidId]) {
+      state.dailyProgress[dateStr][kidId] = { completedIds: [], excused: false, forfeited: false };
+    }
+    return state.dailyProgress[dateStr][kidId];
+  }
+
+  function isDayEarned(kidId, dateObj) {
+    const dateStr = toLocalDateStr(dateObj);
+    const rec = state.dailyProgress[dateStr] && state.dailyProgress[dateStr][kidId];
+    if (!rec) return false;
+    if (rec.forfeited) return false;
+    if (rec.excused) return true;
+    const tasks = getTasksForKidAndDate(kidId, dateObj);
+    if (tasks.length === 0) return true;
+    return tasks.every(t => rec.completedIds.includes(t.id));
+  }
+
+  function getCycleDates(cycleKey) {
+    const [y, m, d] = cycleKey.split('-').map(Number);
+    const friday = new Date(y, m - 1, d);
+    const dates = [];
+    for (let i = 6; i >= 0; i--) {
+      const dt = new Date(friday);
+      dt.setDate(friday.getDate() - i);
+      dates.push(dt);
+    }
+    return dates;
+  }
+
+  // Daily standards are unpaid expectations — this only tracks whether they were met.
+  function getCycleEarnings(kidId, cycleKey = getPayCycleKey()) {
+    const dates = getCycleDates(cycleKey);
+    let daysCompleted = 0;
+    const todayStr = getTodayStr();
+    const kidObj = state.kids && state.kids[kidId];
+    const createdStr = (kidObj && kidObj.createdAt) ? String(kidObj.createdAt) : '';
+    const dayBreakdown = dates.map(dt => {
+      const ds = toLocalDateStr(dt);
+      const tasks = getTasksForKidAndDate(kidId, dt);
+      const rec = (state.dailyProgress[ds] && state.dailyProgress[ds][kidId]) || { completedIds: [], excused: false, forfeited: false };
+      const doneCount = rec.excused ? tasks.length : tasks.filter(t => (rec.completedIds || []).includes(t.id)).length;
+      const done = isDayEarned(kidId, dt);
+      if (done) daysCompleted++;
+      let rag = 'future';
+      if (ds > todayStr) rag = 'future';
+      else if (createdStr && ds < createdStr && !done && !rec.excused && !rec.forfeited && doneCount === 0) rag = 'future';
+      else if (done || rec.excused) rag = 'green';
+      else if (rec.forfeited) rag = 'red';
+      else if (ds === todayStr || doneCount > 0) rag = 'amber';
+      else rag = 'red';
+      return {
+        shortLabel: dt.toLocaleDateString('en-GB', { weekday: 'short' }).slice(0, 2),
+        dateStr: ds,
+        done,
+        rag,
+        isToday: ds === todayStr
+      };
+    });
+    return { daysCompleted, dayBreakdown };
+  }
+
+  // Full daily standards earn XP automatically (150 XP school day / 125 weekend ≈ £10 a week).
+  function getStandardsDayXp(dateObj) {
+    const r = state.standardsXp || { schoolDay: 150, weekendDay: 125 };
+    return isSchoolAttendanceDay(dateObj) ? Number(r.schoolDay) : Number(r.weekendDay);
+  }
+
+  function getStandardsXp(kidId, cycleKey = getPayCycleKey()) {
+    return 0;
+  }
+
+  function getWeeklyBudgetXp() {
+    return Math.max(100, Number(state.weeklyBudgetXp) || 2000);
+  }
+
+  function getStandardsUnlockDays() {
+    return Math.max(1, Math.min(7, Number(state.standardsUnlockDays) || 5));
+  }
+
+  function getWeekApprovedJobXp(kidId, cycleKey = getPayCycleKey()) {
+    return (state.claims || [])
+      .filter(c => c.kidId === kidId && c.status === 'approved' && c.cycleKey === cycleKey)
+      .reduce((sum, c) => sum + (Number(c.xp) || 0), 0);
+  }
+
+  function getStandardsGateStatus(kidId, cycleKey = getPayCycleKey()) {
+    const info = getCycleEarnings(kidId, cycleKey);
+    const req = getStandardsUnlockDays();
+    const unlocked = info.daysCompleted >= req;
+    return {
+      daysCompleted: info.daysCompleted,
+      required: req,
+      unlocked,
+      pct: Math.min(100, Math.round((info.daysCompleted / req) * 100))
+    };
+  }
+
+  function getTotalXp(kidId) {
+    return Math.max(0, Number(state.kids[kidId].xp) || 0);
+  }
+
+  function getKidPayouts(kidId) {
+    return (state.payouts || []).filter(p => p.kidId === kidId);
+  }
+
+  function getPersonalBestXp(kidId) {
+    return getKidPayouts(kidId).reduce((m, p) => Math.max(m, Number(p.xp) || 0), 0);
+  }
+
+  function getPersonalTargetXp(kidId) {
+    const best = getPersonalBestXp(kidId);
+    return best > 0 ? Math.max(1000, best) : 1000;
+  }
+
+  function getPayoutScheduleLabel() {
+    const mode = (state && state.payoutSchedule) || 'weekly_friday';
+    if (mode === 'weekly_sunday') return 'Weekly · Sunday';
+    if (mode === 'monthly') return 'Monthly';
+    if (mode === 'flexible') return 'Flexible';
+    return 'Weekly · Friday';
+  }
+
+  function getNextPaydayInfo(now = new Date()) {
+    const key = getPayCycleKey(now);
+    const [y, m, d] = key.split('-').map(Number);
+    const fri = new Date(y, m - 1, d);
+    const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    const days = Math.round((fri - today) / 86400000);
+    return {
+      key,
+      isToday: days === 0,
+      days,
+      label: days === 0 ? 'today' : (days === 1 ? 'tomorrow' : `in ${days} days`)
+    };
+  }
+
+  function getCooldownRemainingMs(job) {
+    const hrs = Number(job.cooldownHours || 0);
+    if (hrs <= 0) return 0;
+    const until = Number(job.cooldownUntil || 0);
+    if (!until) return 0;
+    return Math.max(0, until - Date.now());
+  }
+
+  function getJobCapStatus(job) {
+    const todayStr = getTodayStr();
+    const cycleKey = getPayCycleKey();
+    const activeClaims = state.claims.filter(c => c.jobId === job.id && (c.status === 'pending' || c.status === 'approved'));
+    const pending = activeClaims.find(c => c.status === 'pending');
+    if (pending) {
+      return { available: false, lockedByCooldown: false, label: `⏳ Claimed by ${state.kids[pending.kidId].name}`, used: 1, max: job.capMax || 1 };
+    }
+
+    const remMs = getCooldownRemainingMs(job);
+    if (remMs > 0) {
+      const whoText = job.lastApprovedBy ? ` (${job.lastApprovedBy})` : '';
+      return {
+        available: false,
+        lockedByCooldown: true,
+        label: `🔒 Locked ${formatRemainingDuration(remMs)}${whoText}`,
+        used: activeClaims.length,
+        max: job.capMax || 0
+      };
+    }
+
+    if (job.capType === 'oneoff') {
+      return { available: true, lockedByCooldown: false, label: '✨ One-off job (1×)', used: 0, max: 1 };
+    }
+
+    if (job.capType === 'unlimited') {
+      return { available: true, lockedByCooldown: false, label: '🔄 As needed', used: 0, max: 0 };
+    }
+
+    if (job.capType === 'daily') {
+      const todayClaims = activeClaims.filter(c => c.dateStr === todayStr);
+      if (todayClaims.length >= job.capMax) {
+        return { available: false, lockedByCooldown: false, label: `✅ Done today (${todayClaims.length}/${job.capMax})`, used: todayClaims.length, max: job.capMax };
+      }
+      return { available: true, lockedByCooldown: false, label: `📅 ${todayClaims.length}/${job.capMax} today`, used: todayClaims.length, max: job.capMax };
+    }
+
+    if (job.capType === 'weekly') {
+      const weekClaims = activeClaims.filter(c => c.cycleKey === cycleKey);
+      if (weekClaims.length >= job.capMax) {
+        return { available: false, lockedByCooldown: false, label: `✅ Cap full (${weekClaims.length}/${job.capMax} wk)`, used: weekClaims.length, max: job.capMax };
+      }
+      return { available: true, lockedByCooldown: false, label: `📆 ${weekClaims.length}/${job.capMax} this week`, used: weekClaims.length, max: job.capMax };
+    }
+
+    return { available: true, lockedByCooldown: false, label: 'Available', used: 0, max: 0 };
+  }
+
+  function compressImageFile(file) {
+    return new Promise((resolve) => {
+      const reader = new FileReader();
+      reader.onload = function(ev) {
+        const img = new Image();
+        img.onload = function() {
+          const maxDim = 900;
+          let w = img.width;
+          let h = img.height;
+          if (w > maxDim || h > maxDim) {
+            if (w > h) {
+              h = Math.round((h * maxDim) / w);
+              w = maxDim;
+            } else {
+              w = Math.round((w * maxDim) / h);
+              h = maxDim;
+            }
+          }
+          const canvas = document.createElement('canvas');
+          canvas.width = w;
+          canvas.height = h;
+          const ctx = canvas.getContext('2d');
+          ctx.drawImage(img, 0, 0, w, h);
+          resolve(canvas.toDataURL('image/jpeg', 0.72));
+        };
+        img.onerror = function() { resolve(ev.target.result); };
+        img.src = ev.target.result;
+      };
+      reader.readAsDataURL(file);
+    });
+  }
+
+  window._handleSpotPhotos = async function(spotId, inputEl) {
+    const sc = state.spotChecks.find(s => s.id === spotId);
+    if (!sc || !canEditKidProfile(sc.kidId)) {
+      showToast('Read-only view — only that sibling can upload photos on their phone.');
+      return;
+    }
+    const files = Array.from(inputEl.files || []);
+    if (!files.length) return;
+    if (!ui.stagedSpotPhotos[spotId]) ui.stagedSpotPhotos[spotId] = [];
+    for (const file of files) {
+      if (ui.stagedSpotPhotos[spotId].length >= 6) {
+        showToast('Max 6 photos per spot check.');
+        break;
+      }
+      const dataUrl = await compressImageFile(file);
+      ui.stagedSpotPhotos[spotId].push(dataUrl);
+    }
+    recordKidActivity(ui.profile);
+    saveState();
+    render();
+  };
+
+  window._handleIssuePhotos = async function(inputEl) {
+    const files = Array.from(inputEl.files || []);
+    if (!files.length) return;
+    for (const file of files) {
+      if (ui.issuePhotos.length >= 6) {
+        showToast('Max 6 evidence photos per issue.');
+        break;
+      }
+      const dataUrl = await compressImageFile(file);
+      ui.issuePhotos.push(dataUrl);
+    }
+    render();
+  };
+
+  function submitIssueLog() {
+    const kidId = ui.issueTargetKid;
+    const kid = state.kids[kidId];
+    if (!kid) return;
+    const title = (ui.issueTitle || '').trim() || 'Spot Check Issue';
+    const notes = (ui.issueNotes || '').trim();
+    const xpDeduction = Math.max(0, Number(ui.issueXpPenalty) || 0);
+    const forfeitAllowance = false;
+    const todayStr = getTodayStr();
+    const nowTime = new Date().toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
+
+    if (xpDeduction > 0) {
+      kid.xp = Math.max(0, kid.xp - xpDeduction);
+    }
+    if (forfeitAllowance) {
+      const rec = ensureDayRecord(todayStr, kidId);
+      rec.forfeited = true;
+      rec.excused = false;
+    }
+
+    const issueId = 'iss_' + Date.now();
+    const issueRecord = {
+      id: issueId,
+      kidId,
+      title,
+      notes,
+      xpDeduction,
+      forfeitAllowance,
+      dateStr: todayStr,
+      time: nowTime,
+      photos: ui.issuePhotos.slice(),
+      appealStatus: 'none',
+      appealNote: '',
+      appealedAt: ''
+    };
+    state.issueLogs.unshift(issueRecord);
+
+    const summaryParts = [];
+    if (xpDeduction > 0) summaryParts.push(`-${xpDeduction} XP`);
+    if (forfeitAllowance) summaryParts.push(`today's base allowance forfeited`);
+    const summaryText = summaryParts.length ? ` (${summaryParts.join(', ')})` : '';
+
+    state.history.unshift({
+      id: 'h_' + Date.now(),
+      text: `Log Issue logged for ${kid.name}: ${title}${summaryText}`,
+      time: formatDateNice()
+    });
+
+    ui.issueModalOpen = false;
+    ui.issueTitle = 'Mess / Rule Issue';
+    ui.issueNotes = '';
+    ui.issueXpPenalty = 25;
+    ui.issueForfeitAllowance = false;
+    ui.issuePhotos = [];
+
+    saveState();
+    showToast(`Logged issue for ${kid.name}${summaryText}`);
+    render();
+  }
+
+  function submitChildAppeal(issueId) {
+    const issue = (state.issueLogs || []).find(i => i.id === issueId);
+    if (!issue) return;
+    if (!canEditKidProfile(issue.kidId)) {
+      showToast(`Read-only view — only ${state.kids[issue.kidId].name} can send an appeal.`);
+      return;
+    }
+    const inputEl = document.getElementById(`appealNote_${issueId}`);
+    const note = inputEl ? inputEl.value.trim() : '';
+    issue.appealStatus = 'appealed';
+    issue.appealNote = note || 'Fixed it — requesting review';
+    issue.appealedAt = new Date().toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
+    recordKidActivity(issue.kidId);
+
+    state.history.unshift({
+      id: 'h_' + Date.now(),
+      text: `${state.kids[issue.kidId].name} appealed issue "${issue.title}": ${issue.appealNote}`,
+      time: formatDateNice()
+    });
+    saveState();
+    showToast('Appeal sent to Admin!');
+    render();
+  }
+
+  function resolveIssueAppeal(issueId, restorePenalty) {
+    const issue = (state.issueLogs || []).find(i => i.id === issueId);
+    if (!issue) return;
+    const kid = state.kids[issue.kidId];
+    if (restorePenalty) {
+      if (issue.xpDeduction > 0 && kid) {
+        kid.xp += issue.xpDeduction;
+      }
+      if (issue.forfeitAllowance && issue.dateStr) {
+        const rec = ensureDayRecord(issue.dateStr, issue.kidId);
+        rec.forfeited = false;
+      }
+    }
+    issue.appealStatus = 'resolved';
+    state.history.unshift({
+      id: 'h_' + Date.now(),
+      text: restorePenalty
+        ? `✓ Appeal upheld for ${kid.name} on "${issue.title}" (penalties restored)`
+        : `Appeal closed for ${kid.name} on "${issue.title}"`,
+      time: formatDateNice()
+    });
+    saveState();
+    showToast(restorePenalty ? '✓ Penalties restored & appeal resolved!' : 'Appeal marked resolved.');
+    render();
+  }
+
+  function submitSpotCheckPhotos(spotId) {

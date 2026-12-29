@@ -1,0 +1,296 @@
+      const doneCount = rec.excused ? tasks.length : tasks.filter(t => rec.completedIds.includes(t.id)).length;
+      const pct = tasks.length ? Math.round((doneCount / tasks.length) * 100) : 100;
+      const earned = !rec.forfeited && (rec.excused || (tasks.length > 0 && doneCount === tasks.length));
+
+      if (!streakBroken) {
+        if (earned) currentStreak++;
+        else if (offset > 0) streakBroken = true;
+      }
+      if (earned) earnedCount++;
+
+      days.unshift({
+        dateStr: ds,
+        shortDay: dt.toLocaleDateString('en-GB', { weekday: 'short' }).slice(0, 2),
+        pct,
+        earned,
+        forfeited: Boolean(rec.forfeited),
+        isToday: offset === 0
+      });
+    }
+    return { days, currentStreak, earnedCount };
+  }
+
+
+  function renderWeekHistorySheet(kidId, now, todayStr) {
+    const kid = state.kids[kidId];
+    if (!kid) return '';
+
+    const curMonthKey = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+    const viewMonthKey = ui.historyMonth || curMonthKey;
+    const [yr, mo] = viewMonthKey.split('-').map(Number);
+    const firstOfMonth = new Date(yr, mo - 1, 1);
+    const daysInMonth = new Date(yr, mo, 0).getDate();
+    // Monday-first offset (Mon=0 ... Sun=6)
+    const startOffset = (firstOfMonth.getDay() + 6) % 7;
+    const monthLabel = firstOfMonth.toLocaleDateString('en-GB', { month: 'long', year: 'numeric' });
+    const isCurrentMonth = viewMonthKey === curMonthKey;
+
+    const selectedDateStr = ui.historySelectedDate && ui.historySelectedDate.startsWith(viewMonthKey)
+      ? ui.historySelectedDate
+      : (isCurrentMonth ? todayStr : toLocalDateStr(new Date(yr, mo - 1, daysInMonth)));
+
+    let passedCount = 0;
+    let partialCount = 0;
+    let failedCount = 0;
+    let excusedCount = 0;
+    let monthXp = 0;
+    const sparkPoints = [];
+    const cells = [];
+
+    for (let i = 0; i < startOffset; i++) {
+      cells.push(`<div class="cal-cell empty"></div>`);
+    }
+
+    for (let day = 1; day <= daysInMonth; day++) {
+      const dt = new Date(yr, mo - 1, day);
+      const ds = toLocalDateStr(dt);
+      const isFuture = ds > todayStr;
+      const isToday = ds === todayStr;
+      const isSelected = ds === selectedDateStr;
+      const tasks = getTasksForKidAndDate(kidId, dt);
+      const rec = (state.dailyProgress[ds] && state.dailyProgress[ds][kidId]) || { completedIds: [], excused: false, forfeited: false };
+      const completed = rec.completedIds || [];
+      const doneCount = rec.excused ? tasks.length : tasks.filter(t => completed.includes(t.id)).length;
+      const earned = !isFuture && isDayEarned(kidId, dt);
+
+      let cls = '';
+      let sparkVal = 0;
+      if (isFuture) {
+        cls = 'future';
+      } else if (rec.excused) {
+        cls = 'blue';
+        excusedCount++;
+        monthXp += getStandardsDayXp(dt);
+        sparkVal = 1;
+      } else if (rec.forfeited) {
+        cls = 'red';
+        failedCount++;
+        sparkVal = 0;
+      } else if (earned) {
+        cls = 'green';
+        passedCount++;
+        monthXp += getStandardsDayXp(dt);
+        sparkVal = 1;
+      } else if (isToday || (tasks.length > 0 && doneCount >= Math.ceil(tasks.length * 0.5)) || doneCount > 0) {
+        cls = 'amber';
+        partialCount++;
+        sparkVal = tasks.length ? (doneCount / tasks.length) : 0.5;
+      } else {
+        cls = 'red';
+        failedCount++;
+        sparkVal = 0;
+      }
+
+      if (!isFuture) sparkPoints.push(sparkVal);
+
+      cells.push(`
+        <button type="button" class="cal-cell ${cls} ${isSelected ? 'selected' : ''} ${isToday ? 'today-ring' : ''}"
+          ${isFuture ? 'disabled' : `onclick="window._act('selectHistoryDay','${ds}')"`}
+          aria-label="${escHtml(formatDateNice(dt))}">
+          <span>${day}</span>
+        </button>
+      `);
+    }
+
+    // Animated SVG sparkline for the month so far
+    const sw = 120, sh = 28;
+    const ptsStr = sparkPoints.length > 1
+      ? sparkPoints.map((v, i) => `${((i / (sparkPoints.length - 1)) * sw).toFixed(1)},${(sh - 3 - v * (sh - 6)).toFixed(1)}`).join(' ')
+      : `0,${sh - 4} ${sw},${sh - 4}`;
+
+    // Build Selected Day detail card
+    const selDt = parseLocalDateStr(selectedDateStr);
+    const selIsToday = selectedDateStr === todayStr;
+    const selTasks = getTasksForKidAndDate(kidId, selDt);
+    const selRec = (state.dailyProgress[selectedDateStr] && state.dailyProgress[selectedDateStr][kidId]) || { completedIds: [], excused: false, forfeited: false };
+    const selCompleted = selRec.completedIds || [];
+    const selDone = selRec.excused ? selTasks.length : selTasks.filter(t => selCompleted.includes(t.id)).length;
+    const selEarned = isDayEarned(kidId, selDt);
+
+    let selCls = 'missed';
+    let selBadge = `<span class="badge red">✗ Failed</span>`;
+    if (selRec.excused) { selCls = 'excused'; selBadge = `<span class="badge blue">🩺 Excused / Pass</span>`; }
+    else if (selRec.forfeited) { selCls = 'missed'; selBadge = `<span class="badge red">Forfeited</span>`; }
+    else if (selEarned) { selCls = 'met'; selBadge = `<span class="badge green">✓ Passed</span>`; }
+    else if (selIsToday || selDone > 0) { selCls = ''; selBadge = `<span class="badge amber">${selIsToday ? 'In progress' : 'Mainly passed'}</span>`; }
+
+    const selXpText = selEarned ? `+${xpToGBP(getStandardsDayXp(selDt))}` : '£0.00';
+    const selSub = `${selDone}/${selTasks.length} standards · ${selXpText}`;
+
+    const taskRows = selTasks.map(t => {
+      const isDone = selRec.excused || selCompleted.includes(t.id);
+      const audit = (selRec.taskAudit && selRec.taskAudit[t.id]) || null;
+      const flagged = audit && audit.status === 'flagged';
+      const verified = !flagged && audit && audit.status === 'verified';
+      const proof = (selRec.taskProofs && selRec.taskProofs[t.id]) || '';
+      const proofTime = (selRec.taskProofTimes && selRec.taskProofTimes[t.id]) || '';
+      const canTickHere = selIsToday && !isDone && !selRec.excused && (canEditKidProfile(kidId) || Boolean(t.sharedTeam));
+      return `
+        <div class="hday-task" ${canTickHere ? `style="cursor:pointer;" onclick="window._act('toggleTask','${t.id}')"` : ''}>
+          <div class="hday-tick ${flagged ? 'flag' : (isDone ? 'done' : '')}">${flagged ? '🚩' : (isDone ? '✓' : '')}</div>
+          <div style="flex:1;min-width:0;">
+            <div class="hday-task-title ${isDone ? '' : 'undone'}">${escHtml(t.title)}</div>
+            <div style="display:flex;gap:5px;flex-wrap:wrap;margin-top:3px;">
+              ${verified ? `<span class="badge green">Verified${audit.time ? ' · ' + escHtml(audit.time) : ''}</span>` : ''}
+              ${flagged ? `<span class="badge red">Flagged${audit.time ? ' · ' + escHtml(audit.time) : ''}</span>` : ''}
+              ${proof && proofTime ? `<span class="badge amber">📷 ${escHtml(proofTime)}</span>` : ''}
+            </div>
+            ${flagged && audit.note ? `<div class="hday-note">Note: ${escHtml(audit.note)}</div>` : ''}
+          </div>
+          ${proof ? `<img class="hday-proof" src="${proof}" alt="Task proof" onclick="window._act('openHistoryProof','${selectedDateStr}','${t.id}')">` : ''}
+        </div>
+      `;
+    }).join('');
+
+    return `
+      <div class="history-sheet" style="padding:0;">
+        <div class="app-shell" style="padding-bottom:calc(88px + env(safe-area-inset-bottom, 0px));">
+          <div class="sky-header-wrap">
+            <div class="topbar">
+              <button type="button" class="sky-back-btn" onclick="window._act('closeHistory')">
+                <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg>
+                <span>${escHtml(kid.name)}'s Standards</span>
+              </button>
+              ${isCurrentMonth
+                ? `<span class="sky-chip">${escHtml(monthLabel)}</span>`
+                : `<button type="button" class="sky-chip" style="border:1px solid rgba(255,255,255,0.35);cursor:pointer;font-family:inherit;" onclick="window._act('historyThisMonth')">Today</button>`
+              }
+            </div>
+          </div>
+          <div class="content-pad">
+            <div class="history-week-card">
+            <div class="history-week-nav">
+              <button class="btn btn-sm" onclick="window._act('historyPrevMonth')">‹ Prev</button>
+              <div class="history-week-label">
+                <strong>${escHtml(monthLabel)}</strong>
+                <span>Tap any day to see details</span>
+              </div>
+              <button class="btn btn-sm" ${isCurrentMonth ? 'disabled' : ''} onclick="window._act('historyNextMonth')">Next ›</button>
+            </div>
+
+            <div class="history-week-stats">
+              <div class="history-stat"><div class="lbl">Passed</div><div class="val mono-num">${passedCount + excusedCount}</div></div>
+              <div class="history-stat"><div class="lbl">Missed</div><div class="val mono-num">${failedCount}</div></div>
+              <div class="history-stat"><div class="lbl">Value</div><div class="val mono-num">${xpToGBP(monthXp)}</div></div>
+            </div>
+
+            <div class="cal-spark-row">
+              <span style="font-size:11px;font-weight:700;color:var(--muted);">Monthly trend</span>
+              <svg width="${sw}" height="${sh}" viewBox="0 0 ${sw} ${sh}" style="overflow:visible;">
+                <polyline fill="none" stroke="var(--accent)" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" points="${ptsStr}"/>
+              </svg>
+            </div>
+
+            <div class="cal-grid-wrap">
+              <div class="cal-dow-row">
+                <span>Mo</span><span>Tu</span><span>We</span><span>Th</span><span>Fr</span><span>Sa</span><span>Su</span>
+              </div>
+              <div class="cal-days-grid">
+                ${cells.join('')}
+              </div>
+            </div>
+
+            <div class="cal-legend">
+              <span class="cal-legend-item"><span class="cal-dot green"></span>Passed</span>
+              <span class="cal-legend-item"><span class="cal-dot amber"></span>Partial / Today</span>
+              <span class="cal-legend-item"><span class="cal-dot red"></span>Failed</span>
+              <span class="cal-legend-item"><span class="cal-dot blue"></span>Excused / Ill</span>
+            </div>
+          </div>
+
+          <div class="hday-card ${selCls} ${selIsToday ? 'today' : ''}" id="hday_${selectedDateStr}">
+            <div class="hday-head">
+              <div>
+                <div class="hday-title">${selIsToday ? 'Today · ' : ''}${escHtml(formatDateNice(selDt))}</div>
+                <div class="hday-sub">${escHtml(selSub)}</div>
+              </div>
+              ${selBadge}
+            </div>
+            ${selTasks.length ? taskRows : `<div style="font-size:12px;color:var(--muted);padding-top:6px;border-top:1px solid var(--hairline);">No standards were set for this day.</div>`}
+            </div>
+          </div>
+        </div>
+        <nav class="bottom-nav" style="z-index:130;">
+          <div class="bottom-nav-inner">
+            <button class="nav-btn active" onclick="window._act('closeHistory'); window._act('setKidTab','home')">
+              <span class="nav-icon"><svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"><path d="M3 10.5L12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1v-9.5z"/></svg></span>
+              <span>Home</span>
+            </button>
+            <button class="nav-btn" onclick="window._act('closeHistory'); window._act('setKidTab','jobs')">
+              <span class="nav-icon"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M18 7c0-2.2-1.8-4-4-4a4 4 0 0 0-4 4v10a4 4 0 0 1-1 3H18"/><line x1="6" y1="13" x2="15" y2="13"/></svg></span>
+              <span>Earn Money</span>
+            </button>
+            <button class="nav-btn" onclick="window._act('closeHistory'); window._act('setKidTab','shop')">
+              <span class="nav-icon"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M20 7H4a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2Z"/><path d="M16 14h2"/><path d="M4 7V5a2 2 0 0 1 2-2h11"/></svg></span>
+              <span>My Wallet</span>
+            </button>
+          </div>
+        </nav>
+      </div>
+    `;
+  }
+
+  function renderEarningsBreakdownSheet(kidId, now, cycleKey, payday) {
+    const kid = state.kids[kidId];
+    if (!kid) return '';
+    const stdXp = getStandardsXp(kidId, cycleKey);
+    const jobXp = Number(kid.xp) || 0;
+    const totalXp = stdXp + jobXp;
+    const filter = ui.earningsFilter || 'all';
+
+    const weekDates = getCycleDates(cycleKey);
+    const stdEntries = weekDates
+      .filter(dt => toLocalDateStr(dt) <= getTodayStr() && isDayEarned(kidId, dt))
+      .reverse()
+      .map(dt => ({
+        kind: 'standards',
+        icon: '✅',
+        title: `Full Standards · ${formatDateNice(dt)}`,
+        sub: isSchoolAttendanceDay(dt) ? 'School day standards met' : 'Weekend/holiday standards met',
+        xp: getStandardsDayXp(dt)
+      }));
+
+    const jobEntries = (state.claims || [])
+      .filter(c => c.kidId === kidId && c.status === 'approved' && c.cycleKey === cycleKey)
+      .map(c => ({
+        kind: 'jobs',
+        icon: '⚡',
+        title: c.jobTitle || 'Bonus Job',
+        sub: c.quality === 'excellent' ? 'Approved · ⭐ Excellent +25%' : `Approved · ${c.dateStr || ''}`,
+        xp: Number(c.xp) || 0
+      }));
+
+    const pendingClaims = (state.claims || [])
+      .filter(c => c.kidId === kidId && c.status === 'pending');
+
+    const combined = [...jobEntries, ...stdEntries].filter(item => {
+      if (filter === 'standards') return item.kind === 'standards';
+      if (filter === 'jobs') return item.kind === 'jobs';
+      return true;
+    });
+
+    return `
+      <div class="earn-sheet" style="padding:0;">
+        <div class="app-shell" style="padding-bottom:40px;">
+          <div class="sky-header-wrap">
+            <div class="topbar">
+              <button type="button" class="sky-back-btn" onclick="window._act('closeEarnings')">
+                <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg>
+                <span>${escHtml(kid.name)}'s Earnings</span>
+              </button>
+              <span class="sky-chip">${payday.isToday ? 'Payday today' : `Fri payday`}</span>
+            </div>
+          </div>
+          <div class="content-pad">
+            <div class="earn-hero">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">

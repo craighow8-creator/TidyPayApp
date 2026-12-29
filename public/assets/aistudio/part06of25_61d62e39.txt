@@ -1,0 +1,357 @@
+        merged.routineTasks = merged.routineTasks.filter(t => !splitIds.includes(t.id));
+      }
+      if (!merged.routineTasks.some(t => t.id === 'rt_wake')) {
+        merged.routineTasks.unshift(DEFAULT_STATE.routineTasks.find(t => t.id === 'rt_wake'));
+      }
+      if (!merged.routineTasks.some(t => t.id === 'rt_leave')) {
+        const bagIdx = merged.routineTasks.findIndex(t => t.id === 'rt_bag');
+        const leaveTask = DEFAULT_STATE.routineTasks.find(t => t.id === 'rt_leave');
+        if (bagIdx >= 0) merged.routineTasks.splice(bagIdx + 1, 0, leaveTask);
+        else merged.routineTasks.unshift(leaveTask);
+      }
+      if (!merged.routineTasks.some(t => t.id === 'rt_uniform_hang')) {
+        const hangTask = DEFAULT_STATE.routineTasks.find(t => t.id === 'rt_uniform_hang');
+        const clothesIdx = merged.routineTasks.findIndex(t => t.id === 'rt_clothes');
+        if (clothesIdx >= 0) merged.routineTasks.splice(clothesIdx, 0, hangTask);
+        else merged.routineTasks.push(hangTask);
+      }
+      const periodMap = {};
+      DEFAULT_STATE.routineTasks.forEach(t => { periodMap[t.id] = t.period; });
+      merged.routineTasks.forEach(t => {
+        if (t && !t.period) t.period = periodMap[t.id] || 'after_school';
+      });
+    }
+    if (!Array.isArray(merged.payouts)) merged.payouts = [];
+    if (Array.isArray(merged.routineTasks)) {
+      merged.routineTasks = merged.routineTasks.filter(t => t && t.id !== 'rt_garden');
+      const rubIdx = merged.routineTasks.findIndex(t => t && t.id === 'rt_rubbish');
+      const hygIdx = merged.routineTasks.findIndex(t => t && t.id === 'rt_hygiene');
+      if (rubIdx >= 0) merged.routineTasks[rubIdx].period = 'evening';
+      if (rubIdx >= 0 && hygIdx >= 0 && rubIdx > hygIdx) {
+        const [rub] = merged.routineTasks.splice(rubIdx, 1);
+        merged.routineTasks.splice(hygIdx, 0, rub);
+      }
+    }
+    // Migrate old bonusJobs lists (localStorage / Cloudflare KV) to the consolidated 19-job list
+    if (!Array.isArray(merged.bonusJobs)) merged.bonusJobs = [];
+    delete merged.rates;
+    if (!merged.standardsXp) merged.standardsXp = { schoolDay: 150, weekendDay: 125 };
+    if (Number(merged.standardsXp.schoolDay) === 145 && Number(merged.standardsXp.weekendDay) === 120) {
+      merged.standardsXp = { schoolDay: 150, weekendDay: 125 };
+    }
+    if (Array.isArray(merged.bonusJobs)) {
+      merged.bonusJobs.forEach(j => { if (!j.tier) j.tier = (Number(j.xp) >= 125 ? 'bonus' : 'chore'); });
+    }
+    if (!parsed._budgetModeV1) {
+      merged.weeklyBudgetXp = 2000;
+      merged.standardsUnlockDays = 5;
+      merged.standardsUnlockMode = 'weekly';
+      merged.standardsXp = { schoolDay: 0, weekendDay: 0 };
+      const xpMap = {
+        bj_bin_black: 25, bj_bin_recycle: 25, bj_dust_living: 35, bj_pet_care: 35,
+        bj_patio_sweep: 40, bj_dishwasher_reset: 45, bj_kitchen_sides: 45, bj_hoover_down: 50,
+        bj_mop_down: 50, bj_bed_sheets: 60, bj_toilet: 70, bj_mop_up: 75,
+        bj_skirting_sills: 75, bj_hoover_up: 100, bj_fridge_clean: 100, bj_laundry_full: 125,
+        bj_car_interior: 125, bj_bath: 125, bj_garden_poo: 125
+      };
+      if (Array.isArray(merged.bonusJobs)) {
+        merged.bonusJobs.forEach(j => { if (j && xpMap[j.id] != null) j.xp = xpMap[j.id]; });
+      }
+      merged._budgetModeV1 = true;
+    }
+    if (typeof merged.weeklyBudgetXp !== 'number' || merged.weeklyBudgetXp <= 0) merged.weeklyBudgetXp = 2000;
+    if (typeof merged.standardsUnlockDays !== 'number' || merged.standardsUnlockDays < 1) merged.standardsUnlockDays = 5;
+    if (!merged.standardsUnlockMode) merged.standardsUnlockMode = 'weekly';
+    if (!merged.payoutSchedule) merged.payoutSchedule = 'weekly_friday';
+    merged.skyOverride = 'auto';
+    return merged;
+  }
+
+  function loadState() {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if (!raw) return JSON.parse(JSON.stringify(DEFAULT_STATE));
+      return normalizeLoadedState(JSON.parse(raw));
+    } catch (e) {
+      return JSON.parse(JSON.stringify(DEFAULT_STATE));
+    }
+  }
+
+  function saveState(skipCloudPush = false) {
+    state.updatedAt = Date.now();
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    } catch (e) {
+      showToast('Storage nearly full — clear old photos if saving fails.');
+    }
+    if (!skipCloudPush && syncConfig.autoSync && syncConfig.workerUrl && syncConfig.familySecret) {
+      pushToCloud(true);
+    }
+  }
+
+  function buildCloudPayload() {
+    // Photos are large base64 blobs: keep them out of the synced payload (they stay on the device that took them).
+    const kids = {};
+    Object.keys(state.kids || {}).forEach(id => { kids[id] = Object.assign({}, state.kids[id], { profilePhoto: '' }); });
+    const dailyProgress = {};
+    Object.keys(state.dailyProgress || {}).forEach(day => {
+      dailyProgress[day] = {};
+      Object.keys(state.dailyProgress[day] || {}).forEach(kid => {
+        const rec = state.dailyProgress[day][kid];
+        dailyProgress[day][kid] = (rec && typeof rec === 'object' && rec.taskProofs) ? Object.assign({}, rec, { taskProofs: {} }) : rec;
+      });
+    });
+    return Object.assign({}, state, {
+      kids: kids,
+      dailyProgress: dailyProgress,
+      spotChecks: (state.spotChecks || []).filter(s => s && typeof s === 'object').map(s => Object.assign({}, s, { photos: [] })),
+      issueLogs: (state.issueLogs || []).filter(il => il && typeof il === 'object').map(il => Object.assign({}, il, { photos: [] }))
+    });
+  }
+
+  // Put this device's locally held photos back into a freshly pulled cloud state.
+  function restoreLocalPhotos(remote, local) {
+    if (!remote || !local) return remote;
+    Object.keys(remote.kids || {}).forEach(id => {
+      const lk = local.kids && local.kids[id];
+      if (lk && lk.profilePhoto && !remote.kids[id].profilePhoto) remote.kids[id].profilePhoto = lk.profilePhoto;
+    });
+    Object.keys(remote.dailyProgress || {}).forEach(day => {
+      Object.keys(remote.dailyProgress[day] || {}).forEach(kid => {
+        const lr = local.dailyProgress && local.dailyProgress[day] && local.dailyProgress[day][kid];
+        const rr = remote.dailyProgress[day][kid];
+        if (lr && lr.taskProofs && rr && typeof rr === 'object') {
+          rr.taskProofs = Object.assign({}, lr.taskProofs, rr.taskProofs || {});
+        }
+      });
+    });
+    try {
+      const byId = (arr) => {
+        const m = {};
+        (Array.isArray(arr) ? arr : []).forEach(x => {
+          if (x && typeof x === 'object' && x.id != null) m[x.id] = x;
+        });
+        return m;
+      };
+      ['spotChecks', 'issueLogs'].forEach(key => {
+        const lm = byId(local && local[key]);
+        remote[key] = (Array.isArray(remote[key]) ? remote[key] : []).filter(item => item && typeof item === 'object' && item.id != null);
+        remote[key].forEach(item => {
+          const l = lm[item.id];
+          if (l && Array.isArray(l.photos) && l.photos.length && (!Array.isArray(item.photos) || !item.photos.length)) {
+            item.photos = l.photos;
+          }
+        });
+      });
+    } catch (e) {
+      remote.spotChecks = Array.isArray(remote.spotChecks) ? remote.spotChecks.filter(Boolean) : [];
+      remote.issueLogs = Array.isArray(remote.issueLogs) ? remote.issueLogs.filter(Boolean) : [];
+    }
+    return remote;
+  }
+
+  async function pushToCloud(silent = false) {
+    const url = (syncConfig.workerUrl || '').trim().replace(/\/+$/, '');
+    const secret = (syncConfig.familySecret || '').trim();
+    if (!url || !secret) {
+      if (!silent) showToast('Enter Worker URL and FAMILY_SECRET first.');
+      return false;
+    }
+    ui.syncBusy = true;
+    if (!silent) render();
+    try {
+      const res = await fetch(url, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'X-Family-Key': secret
+        },
+        body: JSON.stringify(buildCloudPayload())
+      });
+      if (!res.ok) {
+        const errText = await res.text();
+        throw new Error(`HTTP ${res.status}: ${errText || 'Sync rejected'}`);
+      }
+      ui.syncStatusText = `Synced ${new Date().toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}`;
+      if (!silent) showToast('☁️ Cloud KV synced!');
+      return true;
+    } catch (err) {
+      ui.syncStatusText = `Sync error: ${err.message}`;
+      if (!silent) showToast(`Sync failed: ${err.message}`);
+      return false;
+    } finally {
+      ui.syncBusy = false;
+      if (!silent) render();
+    }
+  }
+
+  function sanitizeRemotePayload(data) {
+    if (!data || typeof data !== 'object') return data;
+    const arrayKeys = ['claims', 'cashouts', 'payouts', 'history', 'behaviorPresets', 'behaviorNotices', 'bonusJobs', 'routineTasks', 'spotChecks', 'issueLogs'];
+    arrayKeys.forEach(k => {
+      if (Array.isArray(data[k])) {
+        data[k] = data[k].filter(item => item && typeof item === 'object');
+      }
+    });
+    if (!data.kids || typeof data.kids !== 'object') data.kids = {};
+    Object.keys(data.kids).forEach(kidId => {
+      if (!data.kids[kidId] || typeof data.kids[kidId] !== 'object') {
+        delete data.kids[kidId];
+      }
+    });
+    if (!data.dailyProgress || typeof data.dailyProgress !== 'object') data.dailyProgress = {};
+    return data;
+  }
+
+  async function pullFromCloud(silent = false) {
+    const url = (syncConfig.workerUrl || '').trim().replace(/\/+$/, '');
+    const secret = (syncConfig.familySecret || '').trim();
+    if (!url || !secret) {
+      if (!silent) showToast('Enter Worker URL and FAMILY_SECRET first.');
+      return false;
+    }
+    ui.syncBusy = true;
+    let stage = 'fetch';
+    if (!silent) render();
+    try {
+      const res = await fetch(url, {
+        method: 'GET',
+        headers: {
+          'X-Family-Key': secret
+        }
+      });
+      if (!res.ok) {
+        const errText = await res.text();
+        throw new Error(`HTTP ${res.status}: ${errText || 'Pull failed'}`);
+      }
+      stage = 'json';
+      const remoteData = await res.json();
+      if (remoteData && typeof remoteData === 'object' && remoteData.kids) {
+        stage = 'sanitize';
+        const cleanRemote = sanitizeRemotePayload(remoteData);
+        stage = 'restorePhotos';
+        const mergedWithPhotos = restoreLocalPhotos(cleanRemote, state);
+        stage = 'normalize';
+        state = normalizeLoadedState(mergedWithPhotos);
+        stage = 'save';
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+        } catch (e) {}
+        ui.syncStatusText = `Pulled ${new Date().toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}`;
+        if (!silent) showToast('☁️ Pulled latest household state from KV!');
+      } else {
+        ui.syncStatusText = 'KV empty — push current state to initialize';
+        if (!silent) showToast('No cloud snapshot saved yet — tap Push to KV.');
+      }
+      return true;
+    } catch (err) {
+      ui.syncStatusText = `Pull error [${stage}]: ${err.message}`;
+      if (!silent) showToast(`Pull failed [${stage}]: ${err.message}`);
+      return false;
+    } finally {
+      ui.syncBusy = false;
+      render();
+    }
+  }
+
+  function downloadHtmlFile() {
+    try {
+      const docClone = document.documentElement.cloneNode(true);
+      const backdropDiv = docClone.querySelector('#cosmicBackdrop');
+      if (backdropDiv) backdropDiv.innerHTML = '';
+      const appDiv = docClone.querySelector('#app');
+      if (appDiv) appDiv.innerHTML = '';
+      const toastDiv = docClone.querySelector('#toast');
+      if (toastDiv) {
+        toastDiv.textContent = '';
+        toastDiv.classList.add('hidden');
+      }
+      const fullHtml = '<!DOCTYPE html>\n' + docClone.outerHTML;
+      const blob = new Blob([fullHtml], { type: 'text/html;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'index.html';
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      setTimeout(() => URL.revokeObjectURL(url), 1500);
+      showToast('📥 Downloaded index.html to your device!');
+    } catch (e) {
+      showToast('Could not trigger file download on this browser.');
+    }
+  }
+
+  function recordKidActivity(kidId) {
+    if (!state.kids[kidId]) return;
+    state.kids[kidId].lastActiveAt = Date.now();
+    state.kids[kidId].lastActiveDate = getTodayStr();
+  }
+
+  function showToast(msg) {
+    const el = document.getElementById('toast');
+    el.textContent = msg;
+    el.classList.remove('hidden');
+    clearTimeout(window._toastTimer);
+    window._toastTimer = setTimeout(() => el.classList.add('hidden'), 2600);
+  }
+
+  function formatGBP(amount) {
+    return '£' + Number(amount || 0).toFixed(2);
+  }
+
+  function xpToGBP(xp) {
+    return formatGBP((xp || 0) / 100);
+  }
+
+  function escHtml(str) {
+    return String(str == null ? '' : str)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+  }
+
+  const DHFS_HOLIDAY_RANGES_2026_2027 = [
+    { name: 'Christmas Holiday', start: '2026-12-19', end: '2027-01-04' }, // incl. Mon 4 Jan 2027 INSET day
+    { name: 'Spring Half Term', start: '2027-02-15', end: '2027-02-19' },
+    { name: 'Easter Holiday', start: '2027-03-26', end: '2027-04-09' },
+    { name: 'Early May Bank Holiday', start: '2027-05-03', end: '2027-05-03' },
+    { name: 'Summer Half Term', start: '2027-05-31', end: '2027-06-04' },
+    { name: 'Summer Holiday', start: '2027-07-27', end: '2027-08-31' }
+  ];
+
+  // Early-finish / half-day school dates (unlocks afternoon & bonus jobs early)
+  const DHFS_EARLY_FINISH_DATES = {
+    '2026-12-18': { mins: 12 * 60 + 30, label: '12:30 PM', note: 'Early finish for Christmas' }
+  };
+
+  function getAfternoonUnlockInfo(dateObj = new Date()) {
+    const ds = toLocalDateStr(dateObj);
+    const early = DHFS_EARLY_FINISH_DATES[ds];
+    if (early) {
+      return { mins: early.mins, label: early.label, note: early.note };
+    }
+    return { mins: 15 * 60 + 40, label: '3:40 PM', note: '' };
+  }
+
+  function getSchoolHolidayInfo(dateObj = new Date()) {
+    const ds = toLocalDateStr(dateObj);
+    const customRanges = Array.isArray(state.holidayRanges) ? state.holidayRanges : [];
+    const allRanges = customRanges.length ? customRanges : DHFS_HOLIDAY_RANGES_2026_2027;
+    const hit = allRanges.find(r => r && r.start && r.end && ds >= r.start && ds <= r.end);
+    if (hit) return { isHoliday: true, name: hit.name || 'School Holiday' };
+    return { isHoliday: false, name: '' };
+  }
+
+  function isSchoolAttendanceDay(dateObj = new Date()) {
+    if (!isSchoolDay(dateObj)) return false;
+    return !getSchoolHolidayInfo(dateObj).isHoliday;
+  }
+
+  function getBonusJobTimeStatus(dateObj = new Date()) {
+    if (!isSchoolAttendanceDay(dateObj)) {
+      return { allowed: true, lockedReason: '', badgeText: '' };
+    }
+    const mins = dateObj.getHours() * 60 + dateObj.getMinutes();

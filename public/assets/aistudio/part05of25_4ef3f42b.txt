@@ -1,0 +1,437 @@
+    const sinAlt = Math.sin(lat) * Math.sin(decl) + Math.cos(lat) * Math.cos(decl) * Math.cos(hourAngle);
+    const sunAlt = Math.asin(Math.max(-1, Math.min(1, sinAlt))) * 180 / Math.PI;
+
+    const morning = trueSolarTime < 720;
+    const where = skyLocation.label;
+    if (sunAlt >= 2) {
+      return { phase: 'day', label: `Daylight · ${where}`, sunAlt, starOpacity: 0.0 };
+    } else if (sunAlt >= -4) {
+      return { phase: 'dawn', label: `${morning ? 'Sunrise' : 'Golden Hour'} · ${where}`, sunAlt, starOpacity: 0.15 };
+    } else if (sunAlt >= -8) {
+      return { phase: 'dusk', label: `${morning ? 'Pre-dawn' : 'Dusk'} · ${where}`, sunAlt, starOpacity: 0.65 };
+    }
+    return { phase: 'night', label: `Night · ${where}`, sunAlt, starOpacity: 0.95 };
+  }
+
+  function getSkyThemePalette(phase) {
+    switch (phase) {
+      case 'dawn':
+        return {
+          skyTop: '#fde8d8',
+          skyMid: '#fef3c7',
+          skyHorizon: '#fff7ed',
+          mtnFar: '#fed7aa',
+          mtnMid: '#fdba74',
+          mtnNear: '#f59e0b',
+          ridgeHighlight: 'rgba(255, 255, 255, 0.78)',
+          mistColor: 'rgba(255, 255, 255, 0.42)',
+          nodeIdleFill: '#ffffff',
+          nodeIdleStroke: 'rgba(124, 45, 18, 0.28)',
+          nodeText: '#431407',
+          labelText: '#7c2d12',
+          trailIdle: 'rgba(124, 45, 18, 0.28)',
+          pinRingFill: '#ffffff',
+          showRays: true
+        };
+      case 'day':
+        return {
+          skyTop: '#bae6fd',
+          skyMid: '#e0f2fe',
+          skyHorizon: '#f8fafc',
+          mtnFar: '#93c5fd',
+          mtnMid: '#60a5fa',
+          mtnNear: '#3b82f6',
+          ridgeHighlight: 'rgba(255, 255, 255, 0.85)',
+          mistColor: 'rgba(255, 255, 255, 0.45)',
+          nodeIdleFill: '#ffffff',
+          nodeIdleStroke: 'rgba(15, 23, 42, 0.24)',
+          nodeText: '#0f172a',
+          labelText: '#1e3a8a',
+          trailIdle: 'rgba(30, 58, 138, 0.26)',
+          pinRingFill: '#ffffff',
+          showRays: true
+        };
+      case 'dusk':
+        return {
+          skyTop: '#0d172a',
+          skyMid: '#262147',
+          skyHorizon: '#6b3855',
+          mtnFar: '#1e1b38',
+          mtnMid: '#14172b',
+          mtnNear: '#0b111e',
+          ridgeHighlight: 'rgba(244, 114, 182, 0.28)',
+          mistColor: 'rgba(167, 139, 250, 0.14)',
+          nodeIdleFill: '#16253b',
+          nodeIdleStroke: 'rgba(255, 255, 255, 0.28)',
+          nodeText: '#cbd5e1',
+          labelText: '#e2e8f0',
+          trailIdle: 'rgba(148, 163, 184, 0.38)',
+          pinRingFill: '#091322',
+          showRays: false
+        };
+      case 'night':
+      default:
+        return {
+          skyTop: '#060c18',
+          skyMid: '#0c1a30',
+          skyHorizon: '#152844',
+          mtnFar: '#16263d',
+          mtnMid: '#0f1c2e',
+          mtnNear: '#08101c',
+          ridgeHighlight: 'rgba(125, 211, 252, 0.26)',
+          mistColor: 'rgba(148, 163, 184, 0.11)',
+          nodeIdleFill: '#16253b',
+          nodeIdleStroke: 'rgba(255, 255, 255, 0.28)',
+          nodeText: '#cbd5e1',
+          labelText: '#cbd5e1',
+          trailIdle: 'rgba(148, 163, 184, 0.38)',
+          pinRingFill: '#091322',
+          showRays: false
+        };
+    }
+  }
+
+
+  function toLocalDateStr(dateObj = new Date()) {
+    const y = dateObj.getFullYear();
+    const m = String(dateObj.getMonth() + 1).padStart(2, '0');
+    const d = String(dateObj.getDate()).padStart(2, '0');
+    return `${y}-${m}-${d}`;
+  }
+
+  function parseLocalDateStr(ds) {
+    const [y, m, d] = String(ds).split('-').map(Number);
+    return new Date(y, m - 1, d);
+  }
+
+  function getTodayStr(offsetDays = 0) {
+    const d = new Date();
+    d.setDate(d.getDate() + offsetDays);
+    return toLocalDateStr(d);
+  }
+
+  function getPayCycleKey(dateObj = new Date()) {
+    const d = new Date(dateObj.getFullYear(), dateObj.getMonth(), dateObj.getDate());
+    const day = d.getDay();
+    const daysToFriday = (5 - day + 7) % 7;
+    const friday = new Date(d);
+    friday.setDate(d.getDate() + daysToFriday);
+    return toLocalDateStr(friday);
+  }
+
+  function isSchoolDay(dateObj = new Date()) {
+    const day = dateObj.getDay();
+    return day >= 1 && day <= 5;
+  }
+
+  function isFriday(dateObj = new Date()) {
+    return dateObj.getDay() === 5;
+  }
+
+  function formatDateNice(dateObj = new Date()) {
+    return dateObj.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' });
+  }
+
+  function formatTimeAgo(ts) {
+    if (!ts) return 'No activity yet';
+    const diffMins = Math.floor((Date.now() - ts) / 60000);
+    if (diffMins < 1) return 'Active just now';
+    if (diffMins < 60) return `Active ${diffMins}m ago`;
+    const diffHrs = Math.floor(diffMins / 60);
+    if (diffHrs < 24) return `Active ${diffHrs}h ago`;
+    return 'Last active yesterday+';
+  }
+
+  function formatRemainingDuration(ms) {
+    const totalMins = Math.max(1, Math.ceil(ms / 60000));
+    const days = Math.floor(totalMins / (60 * 24));
+    const hours = Math.floor((totalMins % (60 * 24)) / 60);
+    const mins = totalMins % 60;
+    if (days > 0) return `${days}d ${hours}h`;
+    if (hours > 0) return `${hours}h ${mins}m`;
+    return `${mins}m`;
+  }
+
+  const DEFAULT_STATE = {
+    pin: '1234',
+    skyOverride: 'auto',
+    rewardSystem: 2,
+    standardsXp: { schoolDay: 0, weekendDay: 0 },
+    weeklyBudgetXp: 2000,
+    payoutSchedule: 'weekly_friday',
+    standardsUnlockDays: 5,
+    standardsUnlockMode: 'weekly',
+    kids: {},
+    routineTasks: [],
+    dailyProgress: {},
+    bonusJobs: [],
+    behaviorPresets: [
+      { id: 'bp_1', icon: '🌟', label: 'Great Attitude / Manners', xp: 25 },
+      { id: 'bp_2', icon: '🤝', label: 'Helped Without Being Asked', xp: 50 },
+      { id: 'bp_3', icon: '🐶', label: 'Looked After Dog', xp: 25 },
+      { id: 'bp_4', icon: '📚', label: 'Homework Done Early', xp: 25 },
+      { id: 'bp_5', icon: '🗣️', label: 'Backchat / Disrespect', xp: -25 },
+      { id: 'bp_6', icon: '📱', label: 'Ignored Screen / Bedtime Rule', xp: -50 },
+      { id: 'bp_7', icon: '🧦', label: 'Left Mess / Ignored Reminder', xp: -25 },
+      { id: 'bp_8', icon: '⚔️', label: 'Arguing / Fighting', xp: -50 }
+    ],
+    behaviorNotices: [],
+    spotChecks: [],
+    issueLogs: [],
+    claims: [],
+    cashouts: [],
+    payouts: [],
+    history: [],
+    updatedAt: 0
+  };
+
+  const ONBOARDING_KEY = 'tidypay_onboarded_v1';
+
+  function hasCompletedOnboarding() {
+    try {
+      return localStorage.getItem(ONBOARDING_KEY) === '1';
+    } catch (e) { return false; }
+  }
+
+  function setOnboardingDone(val) {
+    try {
+      if (val) localStorage.setItem(ONBOARDING_KEY, '1');
+      else localStorage.removeItem(ONBOARDING_KEY);
+    } catch (e) {}
+  }
+
+  const LOCAL_DOB_KEY = 'tidypay_local_dob_v1';
+
+  function loadLocalDobs() {
+    try {
+      const raw = localStorage.getItem(LOCAL_DOB_KEY);
+      return raw ? JSON.parse(raw) : {};
+    } catch (e) { return {}; }
+  }
+
+  function saveLocalDob(kidId, dobStr) {
+    try {
+      const map = loadLocalDobs();
+      if (dobStr) map[kidId] = dobStr;
+      else delete map[kidId];
+      localStorage.setItem(LOCAL_DOB_KEY, JSON.stringify(map));
+    } catch (e) {}
+  }
+
+  function getAgeFromDob(dobStr) {
+    if (!dobStr) return null;
+    const parts = String(dobStr).split('-').map(Number);
+    if (parts.length !== 3) return null;
+    const [y, m, d] = parts;
+    const today = new Date();
+    let age = today.getFullYear() - y;
+    const mDiff = (today.getMonth() + 1) - m;
+    if (mDiff < 0 || (mDiff === 0 && today.getDate() < d)) age--;
+    return (age >= 0 && age < 25) ? age : null;
+  }
+
+  function isBirthdayToday(dobStr) {
+    if (!dobStr) return false;
+    const parts = String(dobStr).split('-').map(Number);
+    if (parts.length !== 3) return false;
+    const today = new Date();
+    return (today.getMonth() + 1) === parts[1] && today.getDate() === parts[2];
+  }
+
+  function downloadSafetyBackup() {
+    try {
+      const backupPayload = {
+        app: 'TidyPay',
+        savedAt: new Date().toISOString(),
+        state: buildCloudPayload()
+      };
+      const blob = new Blob([JSON.stringify(backupPayload, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      const d = new Date();
+      const stamp = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+      a.href = url;
+      a.download = `tidypay-backup-${stamp}.json`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      setTimeout(() => URL.revokeObjectURL(url), 1500);
+      showToast('Saved a backup copy to your phone!');
+    } catch (e) {
+      showToast('Could not save backup copy on this phone.');
+    }
+  }
+
+  function loadDeviceOwner() {
+    try {
+      const val = localStorage.getItem(DEVICE_OWNER_KEY);
+      if (val && typeof val === 'string' && val.trim() && val !== 'shared') return val.trim();
+      return 'shared';
+    } catch (e) {
+      return 'shared';
+    }
+  }
+
+  function saveDeviceOwner(val) {
+    try {
+      localStorage.setItem(DEVICE_OWNER_KEY, val);
+    } catch (e) {}
+  }
+
+  let deviceOwner = loadDeviceOwner();
+  let syncConfig = loadSyncConfig();
+  let state = loadState();
+  function reconcileDeviceOwner() {
+    const ids = Object.keys(state.kids || {});
+    if (deviceOwner !== 'shared' && !ids.includes(deviceOwner)) {
+      deviceOwner = 'shared';
+      saveDeviceOwner('shared');
+    }
+    if (!ids.includes(ui.profile)) {
+      ui.profile = (deviceOwner !== 'shared' && ids.includes(deviceOwner)) ? deviceOwner : (ids[0] || '');
+    }
+  }
+  let ui = {
+    profile: deviceOwner !== 'shared' ? deviceOwner : (Object.keys(state.kids || {})[0] || ''),
+    kidTab: 'home',
+    historyOpen: false,
+    historyWeekKey: null,
+    historyFocusDate: null,
+    historyResetScroll: false,
+    historyMonth: null,
+    historySelectedDate: null,
+    earningsOpen: false,
+    earningsFilter: 'all',
+    jobFilter: 'all',
+    walletFilter: 'week',
+    customCashType: 'cash',
+    customVoucher: 'PlayStation',
+    customVoucherOther: '',
+    customCashAmount: '5.00',
+    goalName: '',
+    goalTarget: '25.00',
+    showHelpGuide: false,
+    openInfoIds: {},
+    selectedMapInfo: null,
+    adminOpen: false,
+    adminRole: null,
+    adminTab: 'inbox',
+    pendingAdminRole: null,
+    pinInput: '',
+    pinError: '',
+    spotModalOpen: false,
+    spotTargetKid: 'kayden',
+    spotRoom: 'Bedroom',
+    spotCustomRoom: '',
+    issueModalOpen: false,
+    issueTargetKid: 'kayden',
+    issueTitle: 'Mess / Rule Issue',
+    issueNotes: '',
+    issueXpPenalty: 25,
+    issueForfeitAllowance: false,
+    issuePhotos: [],
+    stagedSpotPhotos: {},
+    spotRejectId: null,
+    spotRejectNote: 'Not quite tidy yet — take fresh photos once sorted',
+    rejectModalClaimId: null,
+    rejectReason: 'Not done properly — please redo',
+    rejectCustom: '',
+    behavTargetKid: 'kayden',
+    lastBehaviorAction: null,
+    lightboxSrc: null,
+    profilePhotoPickerKidId: null,
+    auditKidId: null,
+    auditTab: 'routine',
+    auditDateStr: null,
+    flagTaskModal: null,
+    flagTaskNote: 'Not completed properly — please redo & upload proof',
+    editingJobId: null,
+    editingRoutineId: null,
+    confirmClaimJobId: null,
+    relinkModalOpen: false,
+    relinkOwner: 'shared',
+    relinkSecret: '',
+    relinkWipeLocal: false,
+    addChildModalOpen: false,
+    editingChildId: null,
+    addChildName: '',
+    addChildDob: '',
+    addChildColor: '#1769D2',
+    flagTaskFixWhat: '',
+    flagTaskRequirePhoto: false,
+    onboardingOpen: !hasCompletedOnboarding() && Object.keys(state.kids || {}).length === 0,
+    onboardingStep: 1,
+    onbPin: '',
+    onbChildName: '',
+    onbChildDob: '',
+    onbChildColor: '#1769D2',
+    onbAssignThisPhone: false,
+    onbShowPin: false,
+    onbStarterMode: 'starter',
+    syncBusy: false,
+    syncStatusText: ''
+  };
+
+  function canEditKidProfile(kidId) {
+    if (deviceOwner === 'shared') return true;
+    return deviceOwner === kidId;
+  }
+
+  function loadSyncConfig() {
+    try {
+      const raw = localStorage.getItem(SYNC_CONFIG_KEY);
+      if (!raw) return { workerUrl: DEFAULT_WORKER_URL, familySecret: '', autoSync: true };
+      const parsed = JSON.parse(raw);
+      return {
+        workerUrl: (parsed.workerUrl || DEFAULT_WORKER_URL).trim(),
+        familySecret: (parsed.familySecret || '').trim(),
+        autoSync: parsed.autoSync !== false
+      };
+    } catch (e) {
+      return { workerUrl: DEFAULT_WORKER_URL, familySecret: '', autoSync: true };
+    }
+  }
+
+  function saveSyncConfig() {
+    try {
+      localStorage.setItem(SYNC_CONFIG_KEY, JSON.stringify(syncConfig));
+    } catch (e) {}
+  }
+
+  function normalizeLoadedState(parsed) {
+    const safeParsed = (parsed && typeof parsed === 'object') ? parsed : {};
+    const merged = Object.assign(JSON.parse(JSON.stringify(DEFAULT_STATE)), safeParsed);
+    merged.kids = (merged.kids && typeof merged.kids === 'object') ? merged.kids : {};
+    const paletteFallback = ['#1769D2', '#D97706', '#16A477', '#6D28D9', '#E11D48', '#0B2559'];
+    Object.keys(merged.kids).forEach((id, idx) => {
+      const k = merged.kids[id];
+      if (!k || typeof k !== 'object') { delete merged.kids[id]; return; }
+      if (!k.id) k.id = id;
+      if (!k.name) k.name = id.charAt(0).toUpperCase() + id.slice(1);
+      if (typeof k.xp !== 'number' || isNaN(k.xp)) k.xp = 0;
+      if (!k.paidCycles || typeof k.paidCycles !== 'object') k.paidCycles = {};
+      if (!k.standardsRedeemed || typeof k.standardsRedeemed !== 'object') k.standardsRedeemed = {};
+      if (!k.avatarColor) k.avatarColor = paletteFallback[idx % paletteFallback.length];
+    });
+    const idArrayKeys = ['issueLogs', 'spotChecks', 'claims', 'cashouts', 'payouts', 'bonusJobs', 'routineTasks', 'behaviorPresets', 'behaviorNotices', 'history'];
+    idArrayKeys.forEach(k => {
+      const arr = Array.isArray(merged[k]) ? merged[k] : [];
+      merged[k] = arr.filter(item => item && typeof item === 'object' && item.id != null);
+    });
+    if (!Array.isArray(merged.routineTasks)) merged.routineTasks = [];
+    if (Array.isArray(merged.routineTasks) && !parsed._routineMigratedV4) {
+      const evTask = merged.routineTasks.find(t => t && t.id === 'rt_evening_hygiene');
+      if (evTask) {
+        evTask.schoolOnly = true;
+        evTask.desc = "Teeth brushed, wash/shower, deodorant & devices off 10:00 PM / lights out 10:30 PM";
+        evTask.steps = [
+          "Brush teeth for 2 minutes, wash/shower & apply deodorant",
+          "Devices off by 10:00 PM and lights out by 10:30 PM"
+        ];
+      }
+      merged._routineMigratedV4 = true;
+    }
+    if (Array.isArray(merged.routineTasks) && !parsed._routineCustomized) {
+      const splitIds = ['rt_wake_connie', 'rt_wake_kayden', 'rt_leave_connie', 'rt_leave_kayden'];
+      const hadSplitTasks = merged.routineTasks.some(t => splitIds.includes(t.id));
+      if (hadSplitTasks) {

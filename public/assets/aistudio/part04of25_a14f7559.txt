@@ -1,0 +1,480 @@
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 4px;
+  }
+  .tp-rivalry-meta {
+    font-size: 11px;
+    color: var(--muted);
+    margin-top: 3px;
+    display: flex;
+    justify-content: space-between;
+    gap: 6px;
+  }
+
+  /* Custom Cashout / Voucher / Goal Pot styles */
+  .tp-voucher-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 8px;
+    margin: 8px 0 10px;
+  }
+  .tp-voucher-btn {
+    background: var(--surface-2);
+    border: 1.5px solid var(--border);
+    border-radius: 12px;
+    padding: 9px 6px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 3px;
+    font-family: inherit;
+    font-size: 11px;
+    font-weight: 700;
+    color: var(--text);
+    cursor: pointer;
+    transition: all 0.16s var(--ease-fluid);
+  }
+  .tp-voucher-btn .ico {
+    font-size: 18px;
+    line-height: 1;
+  }
+  .tp-voucher-btn.active {
+    background: var(--primary-soft);
+    border-color: var(--primary);
+    color: var(--primary-dark);
+  }
+  .tp-goal-bar {
+    height: 8px;
+    border-radius: 999px;
+    background: #E2E8F0;
+    overflow: hidden;
+    margin: 8px 0;
+  }
+  .tp-goal-fill {
+    height: 100%;
+    border-radius: 999px;
+    background: linear-gradient(90deg, #1769D2 0%, #16A477 100%);
+  }
+
+  /* Prevent accidental text selection / Google search popup on mobile */
+  body, button, div, span, p, h1, h2, h3, label, nav, a, li {
+    -webkit-user-select: none;
+    user-select: none;
+    -webkit-touch-callout: none;
+  }
+  input, textarea, select {
+    -webkit-user-select: text !important;
+    user-select: text !important;
+    -webkit-touch-callout: default !important;
+  }
+
+
+  /* First-Run Onboarding Wizard — Flagship Polish */
+  .onb-backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 250;
+    background: var(--bg);
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+  }
+  .onb-shell {
+    width: 100%;
+    max-width: 480px;
+    margin: 0 auto;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    background: var(--bg);
+  }
+  .onb-hero {
+    background: linear-gradient(160deg, #07193D 0%, #0B2559 48%, #1756B8 100%);
+    color: #fff;
+    padding: 22px 20px 52px;
+    position: relative;
+  }
+  .onb-top-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 18px;
+  }
+  .onb-brand {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    font-size: 16px;
+    font-weight: 800;
+    letter-spacing: -0.02em;
+  }
+  .onb-brand-mark {
+    width: 30px;
+    height: 30px;
+    border-radius: 9px;
+    background: rgba(255,255,255,0.16);
+    border: 1px solid rgba(255,255,255,0.28);
+    display: grid;
+    place-items: center;
+    font-size: 15px;
+    font-weight: 800;
+  }
+  .onb-step-pill {
+    font-size: 11px;
+    font-weight: 700;
+    background: rgba(255,255,255,0.14);
+    border: 1px solid rgba(255,255,255,0.22);
+    padding: 4px 10px;
+    border-radius: 999px;
+  }
+  .onb-steps {
+    display: flex;
+    gap: 6px;
+    margin-bottom: 18px;
+  }
+  .onb-step-bar {
+    flex: 1;
+    height: 4px;
+    border-radius: 999px;
+    background: rgba(255,255,255,0.24);
+    transition: background 0.25s ease;
+  }
+  .onb-step-bar.active {
+    background: #34D399;
+  }
+  .onb-body {
+    padding: 0 16px 32px;
+    margin-top: -32px;
+    position: relative;
+    z-index: 2;
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+  .onb-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 20px;
+    padding: 20px 18px;
+    box-shadow: 0 12px 32px rgba(11, 37, 89, 0.08);
+  }
+  .onb-loop {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 8px;
+    margin: 4px 0 18px;
+  }
+  .onb-loop-tile {
+    background: var(--surface-2);
+    border: 1px solid var(--hairline);
+    border-radius: 14px;
+    padding: 12px 8px;
+    text-align: center;
+  }
+  .onb-loop-ico {
+    width: 34px;
+    height: 34px;
+    margin: 0 auto 6px;
+    border-radius: 10px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    color: var(--primary);
+    display: grid;
+    place-items: center;
+  }
+  .onb-skip-link {
+    background: transparent;
+    border: none;
+    color: var(--muted);
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+    padding: 6px 4px;
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+  .onb-loop-lbl {
+    font-size: 11px;
+    font-weight: 800;
+    color: var(--text);
+    line-height: 1.25;
+  }
+  .onb-feature {
+    display: flex;
+    gap: 12px;
+    align-items: flex-start;
+    padding: 11px 0;
+    border-bottom: 1px solid var(--hairline);
+  }
+  .onb-feature:last-child { border-bottom: none; padding-bottom: 0; }
+  .onb-num {
+    width: 26px;
+    height: 26px;
+    border-radius: 50%;
+    background: var(--primary-soft);
+    color: var(--primary-dark);
+    font-size: 12px;
+    font-weight: 800;
+    display: grid;
+    place-items: center;
+    flex-shrink: 0;
+  }
+  .onb-avatar-preview {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 12px;
+    border-radius: 14px;
+    background: var(--surface-2);
+    border: 1px solid var(--border);
+    margin-bottom: 14px;
+  }
+  .onb-avatar-circle {
+    width: 48px;
+    height: 48px;
+    border-radius: 50%;
+    display: grid;
+    place-items: center;
+    color: #fff;
+    font-size: 20px;
+    font-weight: 800;
+    flex-shrink: 0;
+    box-shadow: 0 4px 12px rgba(15, 23, 42, 0.14);
+  }
+  .onb-choice-card {
+    display: flex;
+    align-items: flex-start;
+    gap: 12px;
+    padding: 14px;
+    border-radius: 14px;
+    border: 1.5px solid var(--border);
+    background: var(--surface);
+    cursor: pointer;
+    text-align: left;
+    width: 100%;
+    font-family: inherit;
+    margin-bottom: 10px;
+    transition: border-color 0.15s ease, background 0.15s ease;
+  }
+  .onb-choice-card.active {
+    border-color: var(--primary);
+    background: rgba(23, 105, 210, 0.05);
+  }
+  .onb-pin-wrap {
+    position: relative;
+  }
+  .onb-pin-toggle {
+    position: absolute;
+    right: 10px;
+    top: 50%;
+    transform: translateY(-50%);
+    background: transparent;
+    border: none;
+    color: var(--primary);
+    font-size: 12px;
+    font-weight: 700;
+    cursor: pointer;
+    padding: 4px 6px;
+  }
+
+</style>
+</head>
+<body>
+<div id="app"></div>
+<input type="file" id="profilePhotoFileInput" accept="image/*" style="display:none;">
+<div id="toast" class="toast hidden"></div>
+<script>
+(function() {
+  const STORAGE_KEY = 'daily_hq_v5_state';
+  const SYNC_CONFIG_KEY = 'daily_hq_kv_sync_v1';
+  const DEVICE_OWNER_KEY = 'daily_hq_device_owner_v1';
+  const DEFAULT_WORKER_URL = 'https://daily-hq-sync.craighow8.workers.dev';
+
+
+  // ---- Location (for live sky theme) -------------------------------------
+  // Stored only on this device (never synced). Falls back to Dronfield.
+  const SKY_LOCATION_KEY = 'tidypay_sky_location_v1';
+  const FALLBACK_LOCATION = { lat: 53.3017, lon: -1.4665, label: 'Dronfield', source: 'default', ts: 0 };
+
+  function loadSkyLocation() {
+    try {
+      const raw = localStorage.getItem(SKY_LOCATION_KEY);
+      if (!raw) return Object.assign({}, FALLBACK_LOCATION);
+      const p = JSON.parse(raw);
+      if (typeof p.lat === 'number' && typeof p.lon === 'number' &&
+          Math.abs(p.lat) <= 90 && Math.abs(p.lon) <= 180) {
+        return { lat: p.lat, lon: p.lon, label: 'Your location', source: 'gps', ts: p.ts || 0 };
+      }
+    } catch (e) {}
+    return Object.assign({}, FALLBACK_LOCATION);
+  }
+
+  let skyLocation = loadSkyLocation();
+  let skyLocationBusy = false;
+
+  function refreshSkyLocation(force) {
+    if (!('geolocation' in navigator) || skyLocationBusy) return;
+    const fresh = skyLocation.source === 'gps' && (Date.now() - skyLocation.ts) < 3 * 3600 * 1000;
+    if (fresh && !force) return;
+    skyLocationBusy = true;
+    navigator.geolocation.getCurrentPosition(function(pos) {
+      skyLocationBusy = false;
+      // Round to ~1km: plenty for sunrise/sunset, and kinder to privacy.
+      const lat = Math.round(pos.coords.latitude * 100) / 100;
+      const lon = Math.round(pos.coords.longitude * 100) / 100;
+      const moved = Math.abs(lat - skyLocation.lat) > 0.05 || Math.abs(lon - skyLocation.lon) > 0.05;
+      skyLocation = { lat, lon, label: 'Your location', source: 'gps', ts: Date.now() };
+      try { localStorage.setItem(SKY_LOCATION_KEY, JSON.stringify({ lat, lon, ts: skyLocation.ts })); } catch (e) {}
+      if (moved || force) render();
+    }, function() {
+      skyLocationBusy = false; // denied / unavailable: keep last known or Dronfield
+    }, { enableHighAccuracy: false, timeout: 10000, maximumAge: 30 * 60 * 1000 });
+  }
+
+
+  // ---- Live Weather Wallpaper (Open-Meteo, no API key) -------------------
+  const WEATHER_CACHE_KEY = 'tidypay_weather_cache_v1';
+  let liveWeather = (function loadWeatherCache() {
+    try {
+      const raw = localStorage.getItem(WEATHER_CACHE_KEY);
+      if (!raw) return null;
+      const p = JSON.parse(raw);
+      return p && typeof p.code === 'number' ? p : null;
+    } catch (e) { return null; }
+  })();
+  let weatherFetchBusy = false;
+
+  function classifyWeatherCode(code) {
+    if (code === 0) return { kind: 'clear', label: 'Clear' };
+    if (code === 1 || code === 2) return { kind: 'partly', label: 'Partly cloudy' };
+    if (code === 3) return { kind: 'overcast', label: 'Cloudy' };
+    if (code === 45 || code === 48) return { kind: 'fog', label: 'Foggy' };
+    if ((code >= 51 && code <= 67) || (code >= 80 && code <= 82)) return { kind: 'rain', label: 'Rain' };
+    if ((code >= 71 && code <= 77) || code === 85 || code === 86) return { kind: 'snow', label: 'Snow' };
+    if (code >= 95 && code <= 99) return { kind: 'storm', label: 'Storm' };
+    return { kind: 'partly', label: 'Cloudy' };
+  }
+
+  function applyWeatherWallpaper() {
+    const el = document.getElementById('weatherBackdrop');
+    if (!el) return;
+    if (!liveWeather) {
+      document.body.removeAttribute('data-weather');
+      el.innerHTML = '';
+      return;
+    }
+    const info = classifyWeatherCode(liveWeather.code);
+    document.body.setAttribute('data-weather', info.kind);
+    let html = '';
+
+    if (info.kind === 'clear') {
+      html += '<div class="weather-sun-halo"></div>';
+    }
+    if (info.kind === 'partly' || info.kind === 'overcast' || info.kind === 'rain' || info.kind === 'storm') {
+      const count = info.kind === 'partly' ? 3 : 6;
+      for (let i = 0; i < count; i++) {
+        const top = 4 + (i * 13) % 52;
+        const w = 180 + (i % 3) * 90;
+        const h = 68 + (i % 2) * 34;
+        const dur = 46 + i * 11;
+        const delay = -(i * 9);
+        html += `<span class="weather-cloud" style="top:${top}%;width:${w}px;height:${h}px;--cdur:${dur}s;--cdelay:${delay}s;"></span>`;
+      }
+    }
+    if (info.kind === 'fog') {
+      html += '<div class="weather-fog-band" style="top:18%;"></div>';
+      html += '<div class="weather-fog-band" style="top:52%;animation-direction:reverse;"></div>';
+    }
+    if (info.kind === 'rain' || info.kind === 'storm') {
+      const drops = info.kind === 'storm' ? 34 : 22;
+      for (let i = 0; i < drops; i++) {
+        const left = (i * 19 + 7) % 108;
+        const dur = (0.75 + (i % 5) * 0.14).toFixed(2);
+        const delay = -((i * 0.27) % 2.4).toFixed(2);
+        const h = 14 + (i % 3) * 6;
+        html += `<span class="weather-rain-drop" style="left:${left}%;--rh:${h}px;--rdur:${dur}s;--rdelay:${delay}s;"></span>`;
+      }
+      if (info.kind === 'storm') {
+        html += '<div class="weather-lightning"></div>';
+      }
+    }
+    if (info.kind === 'snow') {
+      for (let i = 0; i < 24; i++) {
+        const left = (i * 29 + 3) % 100;
+        const sz = (3 + (i % 3) * 1.6).toFixed(1);
+        const dur = (5.5 + (i % 5) * 1.1).toFixed(1);
+        const delay = -((i * 0.8) % 6).toFixed(1);
+        html += `<span class="weather-snow-flake" style="left:${left}%;--ss:${sz}px;--sdur:${dur}s;--sdelay:${delay}s;"></span>`;
+      }
+    }
+    el.innerHTML = html;
+  }
+
+  async function refreshWeather(force) {
+    if (weatherFetchBusy) return;
+    const fresh = liveWeather && (Date.now() - (liveWeather.ts || 0)) < 20 * 60 * 1000;
+    if (fresh && !force) {
+      applyWeatherWallpaper();
+      return;
+    }
+    weatherFetchBusy = true;
+    try {
+      const lat = skyLocation.lat;
+      const lon = skyLocation.lon;
+      const url = `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current=temperature_2m,weather_code`;
+      const res = await fetch(url);
+      if (!res.ok) throw new Error('Weather fetch failed');
+      const data = await res.json();
+      if (data && data.current && typeof data.current.weather_code === 'number') {
+        const info = classifyWeatherCode(data.current.weather_code);
+        liveWeather = {
+          code: data.current.weather_code,
+          temp: Math.round(data.current.temperature_2m),
+          kind: info.kind,
+          label: info.label,
+          ts: Date.now()
+        };
+        try { localStorage.setItem(WEATHER_CACHE_KEY, JSON.stringify(liveWeather)); } catch (e) {}
+        applyWeatherWallpaper();
+        render();
+      }
+    } catch (e) {
+      applyWeatherWallpaper();
+    } finally {
+      weatherFetchBusy = false;
+    }
+  }
+
+  // Phase from the sun's height (degrees) at the current location:
+  //   >= 2°        day (light)
+  //   2° .. -4°    sunrise / golden hour (warm light theme)
+  //   -4° .. -8°   pre-dawn / dusk (dim purple theme)
+  //   < -8°        night
+  function getDronfieldSolarInfo(dateObj, overridePhase) {
+    if (overridePhase && overridePhase !== 'auto') {
+      const labels = {
+        dawn: { phase: 'dawn', label: 'Dawn Glow', sunAlt: 1.5, starOpacity: 0.25 },
+        day: { phase: 'day', label: 'Daylight', sunAlt: 22.0, starOpacity: 0.0 },
+        dusk: { phase: 'dusk', label: 'Winter Dusk', sunAlt: -2.5, starOpacity: 0.65 },
+        night: { phase: 'night', label: 'Night Sky', sunAlt: -18.0, starOpacity: 0.95 }
+      };
+      return labels[overridePhase] || labels.night;
+    }
+
+    const lat = skyLocation.lat * Math.PI / 180;
+    const lon = skyLocation.lon;
+    const start = new Date(dateObj.getFullYear(), 0, 0);
+    const dayOfYear = Math.floor((dateObj - start) / 86400000);
+
+    const gamma = (2 * Math.PI / 365) * (dayOfYear - 1 + (dateObj.getUTCHours() - 12) / 24);
+    const decl = 0.006918 - 0.399912 * Math.cos(gamma) + 0.070257 * Math.sin(gamma)
+               - 0.006758 * Math.cos(2 * gamma) + 0.000907 * Math.sin(2 * gamma);
+    const eqTime = 229.18 * (0.000075 + 0.001868 * Math.cos(gamma) - 0.032077 * Math.sin(gamma)
+               - 0.014615 * Math.cos(2 * gamma) - 0.040849 * Math.sin(2 * gamma));
+
+    const utcMinutes = dateObj.getUTCHours() * 60 + dateObj.getUTCMinutes();
+    const trueSolarTime = (utcMinutes + eqTime + 4 * lon + 1440) % 1440;
+    const hourAngle = ((trueSolarTime / 4) - 180) * Math.PI / 180;
+

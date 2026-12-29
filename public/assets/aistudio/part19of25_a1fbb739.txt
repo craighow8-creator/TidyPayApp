@@ -1,0 +1,245 @@
+                  <span class="behav-icon-pill">${p.icon || '🌟'}</span>
+                  <span class="behav-xp-tag mono-num">+${xpToGBP(p.xp)}</span>
+                </div>
+                <div class="behav-label-text">${escHtml(p.label)}</div>
+              </button>
+            `).join('')}
+          </div>
+
+          <div class="behav-sublabel" style="color:#BE123C;margin-top:12px;">－ Quick Deduction (${targetKidObj.name})</div>
+          <div class="behav-grid">
+            ${penaltyPresets.map(p => `
+              <button class="behav-btn penalty" onclick="window._act('tapBehavior','${p.id}')">
+                <div class="behav-btn-top">
+                  <span class="behav-icon-pill">${p.icon || '⚠️'}</span>
+                  <span class="behav-xp-tag mono-num">-${xpToGBP(Math.abs(p.xp))}</span>
+                </div>
+                <div class="behav-label-text">${escHtml(p.label)}</div>
+              </button>
+            `).join('')}
+          </div>
+
+          <div style="margin-top:12px;padding-top:10px;border-top:1px solid var(--hairline);">
+            <div style="display:flex;gap:6px;align-items:center;">
+              <input type="text" id="quickBehavNote" placeholder="Custom reason (optional)..." style="flex:1;padding:8px 10px;font-size:12px;">
+              <input type="number" id="quickBehavAmt" value="25" step="5" min="5" class="mono-num" style="width:68px;padding:8px 8px;font-size:12px;text-align:center;">
+              <button class="btn btn-sm btn-green" onclick="window._act('quickCustomBehav', 1)">+£</button>
+              <button class="btn btn-sm btn-red" onclick="window._act('quickCustomBehav', -1)">-£</button>
+            </div>
+          </div>
+        </div>
+      `;
+
+      body += `
+        <div class="section-title">
+          <span>Friday Payday — Earned This Week</span>
+          <span class="badge ${fridayPayday ? 'amber' : 'blue'}">${fridayPayday ? 'Payday Today' : `Fri ${cycleKey}`}</span>
+        </div>
+      `;
+      getKidIds().forEach(kidId => {
+        const kid = state.kids[kidId];
+        const info = getCycleEarnings(kidId, cycleKey);
+        const best = getPersonalBestXp(kidId);
+        const weekClaims = state.claims.filter(c => c.kidId === kidId && c.status === 'approved' && c.cycleKey === cycleKey);
+        body += `
+          <div class="card" style="display:flex;justify-content:space-between;align-items:center;gap:10px;">
+            <div>
+              <strong>${kidId === 'kayden' ? '' : ''} ${kid.name}: <span class="mono-num">${xpToGBP(getTotalXp(kidId))}</span></strong>
+              <div style="font-size:12px;color:var(--muted);">${xpToGBP(getStandardsXp(kidId))} standards + ${xpToGBP(kid.xp)} jobs · ${weekClaims.length} approved job(s)</div>
+              <div style="font-size:12px;color:var(--muted);">Standards met ${info.daysCompleted}/7 days${best > 0 ? ` · Best week ${xpToGBP(best)}` : ''}</div>
+            </div>
+            <button class="btn btn-sm ${getTotalXp(kidId) > 0 ? 'btn-green' : ''}" ${getTotalXp(kidId) > 0 ? '' : 'disabled'} onclick="window._act('markCyclePaid','${kidId}')">Pay ${xpToGBP(getTotalXp(kidId))}</button>
+          </div>
+        `;
+      });
+
+      body += `
+        <div style="display:flex;gap:8px;margin-top:8px;">
+          <button class="btn btn-sm btn-primary" style="flex:1;" onclick="window._act('quickShare')">Copy / Share Summary</button>
+          <button class="btn btn-sm btn-green" style="flex:1;" onclick="window._act('waShare')">WhatsApp Summary</button>
+        </div>
+
+        <div class="section-title"><span>Recent Activity</span></div>
+        <div class="card">
+          ${state.history.length === 0 ? `<div style="font-size:12px;color:var(--muted);">No activity logged yet.</div>` : ''}
+          ${state.history.slice(0, 10).map(h => `
+            <div style="font-size:12px;padding:6px 0;border-bottom:1px solid var(--hairline);display:flex;justify-content:space-between;gap:8px;">
+              <span>${escHtml(String(h.text || '').replace(/^(?:💷|⚠️|🙋|🛡️|🚩|🌟|📸|🐕|⚡|🩺|🔄|✅)\s*/u, ''))}</span>
+              <span style="color:var(--muted);white-space:nowrap;">${escHtml(h.time)}</span>
+            </div>
+          `).join('')}
+        </div>
+      `;
+    }
+
+    if (ui.adminTab === 'setup') {
+      body += `
+        <div class="section-title"><span>Sick / Away Day Override (Today)</span></div>
+        <div class="card">
+          <p style="font-size:12px;color:var(--muted);margin:0 0 9px;">
+            Marks today's daily standards as met (e.g. illness) without needing checkboxes. Tap any child card at the top for full task &amp; photo overrides.
+          </p>
+          <div class="row-2">
+            ${getKidIds().map(id => {
+              const recT = ensureDayRecord(todayStr, id);
+              const kName = escHtml(state.kids[id].name);
+              return `<button class="btn btn-sm ${recT.excused ? 'btn-amber' : 'btn-green'}" onclick="window._act('toggleExcuse','${id}')">${kName}: ${recT.excused ? 'Undo Excuse' : 'Credit Today'}</button>`;
+            }).join('')}
+          </div>
+        </div>
+
+        <div class="section-title"><span>+ Add Earnable Job</span></div>
+        <div class="card">
+          <div class="row-2">
+            <div class="field">
+              <label>Icon Glyph</label>
+              <input type="text" id="newJobIcon" value="✨" maxlength="4">
+            </div>
+            <div class="field">
+              <label>XP Value (100 XP = £1.00)</label>
+              <input type="number" step="5" id="newJobXp" value="75" class="mono-num">
+            </div>
+          </div>
+          <div class="field">
+            <label>Job Title</label>
+            <input type="text" id="newJobTitle" placeholder="e.g. Wipe Down Window Sills">
+          </div>
+          <div class="field"><label>Job Type</label><select id="newJobTier"><option value="chore">Household Chore (everyday XP)</option><option value="bonus">Bonus / Deep-Clean (higher XP)</option></select></div>
+          <div class="field">
+            <label>Completion Standard</label>
+            <input type="text" id="newJobRule" placeholder="e.g. All downstairs sills wiped with damp cloth">
+          </div>
+          <div class="row-2">
+            <div class="field">
+              <label>Household Cap Rule</label>
+              <select id="newJobCapType">
+                <option value="oneoff">One-Off (auto-removes once approved)</option>
+                <option value="weekly">Weekly Cap (per household)</option>
+                <option value="daily">Daily Cap (per household)</option>
+                <option value="unlimited">As Needed (no limit)</option>
+              </select>
+            </div>
+            <div class="field">
+              <label>Max Times Allowed</label>
+              <input type="number" min="1" max="14" id="newJobCapMax" value="1" class="mono-num">
+            </div>
+          </div>
+          <div class="field">
+            <label>Cooldown Lockout After Approval</label>
+            <select id="newJobCooldown">
+              <option value="0">None (no cooldown)</option>
+              <option value="6">6 Hours</option>
+              <option value="12">12 Hours</option>
+              <option value="24" selected>24 Hours</option>
+              <option value="72">3 Days (72h)</option>
+              <option value="168">7 Days (168h)</option>
+            </select>
+          </div>
+          <button class="btn btn-primary btn-block" onclick="window._act('addBonusJob')">Save Bonus Job</button>
+        </div>
+
+        <div class="section-title"><span>Jobs, Cooldowns &amp; Caps</span></div>
+        ${state.bonusJobs.map(job => {
+          const status = getJobCapStatus(job);
+          const isEditing = ui.editingJobId === job.id;
+          const cdVal = Number(job.cooldownHours || 0);
+          return `
+            <div class="card">
+              ${isEditing ? `
+                <div class="row-2">
+                  <div class="field"><label>Icon</label><input type="text" id="editIcon_${job.id}" value="${escHtml(job.icon || '⚡')}"></div>
+                  <div class="field"><label>XP</label><input type="number" step="5" id="editXp_${job.id}" value="${job.xp}" class="mono-num"></div>
+                </div>
+                <div class="field"><label>Title</label><input type="text" id="editTitle_${job.id}" value="${escHtml(job.title)}"></div>
+                <div class="field"><label>Job Type</label><select id="editTier_${job.id}"><option value="chore" ${job.tier !== 'bonus' ? 'selected' : ''}>Household Chore</option><option value="bonus" ${job.tier === 'bonus' ? 'selected' : ''}>Bonus / Deep-Clean</option></select></div>
+                <div class="field"><label>Rule</label><input type="text" id="editRule_${job.id}" value="${escHtml(job.rule)}"></div>
+                <div class="row-2">
+                  <div class="field">
+                    <label>Cap Type</label>
+                    <select id="editCapType_${job.id}">
+                      <option value="daily" ${job.capType==='daily'?'selected':''}>Daily Cap</option>
+                      <option value="weekly" ${job.capType==='weekly'?'selected':''}>Weekly Cap</option>
+                      <option value="unlimited" ${job.capType==='unlimited'?'selected':''}>As Needed</option>
+                      <option value="oneoff" ${job.capType==='oneoff'?'selected':''}>One-Off</option>
+                    </select>
+                  </div>
+                  <div class="field"><label>Cap Max</label><input type="number" min="1" id="editCapMax_${job.id}" value="${job.capMax || 1}" class="mono-num"></div>
+                </div>
+                <div class="field">
+                  <label>Cooldown Lockout After Approval</label>
+                  <select id="editCooldown_${job.id}">
+                    <option value="0" ${cdVal===0?'selected':''}>None</option>
+                    <option value="6" ${cdVal===6?'selected':''}>6 Hours</option>
+                    <option value="12" ${cdVal===12?'selected':''}>12 Hours</option>
+                    <option value="24" ${cdVal===24?'selected':''}>24 Hours</option>
+                    <option value="72" ${cdVal===72?'selected':''}>3 Days (72h)</option>
+                    <option value="168" ${cdVal===168?'selected':''}>7 Days (168h)</option>
+                  </select>
+                </div>
+                <div style="display:flex;gap:8px;">
+                  <button class="btn btn-sm btn-green" style="flex:1;" onclick="window._act('saveEditJob','${job.id}')">Save</button>
+                  <button class="btn btn-sm" style="flex:1;" onclick="window._act('cancelEditJob')">Cancel</button>
+                </div>
+              ` : `
+                <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;">
+                  <div>
+                    <strong>${job.icon || '⚡'} ${escHtml(job.title)}</strong> <span class="badge ${job.tier === 'bonus' ? 'purple' : 'blue'}">${job.tier === 'bonus' ? 'Bonus' : 'Chore'}</span> ${!job.active ? '<span class="badge red">Paused</span>' : ''}
+                    <div style="font-size:12px;color:var(--muted);margin-top:2px;">${escHtml(job.rule)}</div>
+                  </div>
+                  <span class="badge green mono-num">+${xpToGBP(job.xp)}</span>
+                </div>
+                <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;margin-top:9px;">
+                  <span class="badge ${status.lockedByCooldown ? 'red' : 'blue'}">${escHtml(status.label)}${cdVal > 0 && !status.lockedByCooldown ? ` · ${cdVal}h cooldown` : ''}</span>
+                  <div style="display:flex;gap:6px;flex-wrap:wrap;">
+                    ${status.lockedByCooldown ? `<button class="btn btn-sm btn-green" onclick="window._act('unlockJobNow','${job.id}')">🔓 Unlock Now</button>` : ''}
+                    <button class="btn btn-sm" onclick="window._act('editJob','${job.id}')">Edit</button>
+                    <button class="btn btn-sm" onclick="window._act('resetJobCap','${job.id}')">Reset Cap</button>
+                    <button class="btn btn-sm ${job.active ? 'btn-amber' : 'btn-green'}" onclick="window._act('toggleJobActive','${job.id}')">
+                      ${job.active ? 'Pause' : 'Enable'}
+                    </button>
+                    <button class="btn btn-sm btn-red" onclick="window._act('deleteJob','${job.id}')">Delete</button>
+                  </div>
+                </div>
+              `}
+            </div>
+          `;
+        }).join('')}
+
+        <div class="section-title"><span>Daily Standards (Weekly Base)</span></div>
+        <div class="card">
+          ${state.routineTasks.map(t => {
+            const isEditingRt = ui.editingRoutineId === t.id;
+            const periodLabel = t.period === 'morning' ? '🌅 Morning' : (t.period === 'evening' ? '🌙 Evening' : '🎒 After-School');
+            const stepsText = (t.steps && t.steps.length ? t.steps : [t.desc]).join('\n');
+            if (isEditingRt) {
+              return `
+                <div style="padding:11px;margin:6px 0;border-radius:16px;background:var(--surface-2);border:1px solid var(--hairline);">
+                  <div style="font-size:12px;font-weight:700;color:var(--accent);margin-bottom:8px;">✏️ Editing Routine Task</div>
+                  <div class="row-2">
+                    <div class="field">
+                      <label>Icon Glyph</label>
+                      <input type="text" id="editRtIcon_${t.id}" value="${escHtml(t.icon || '✅')}" maxlength="4">
+                    </div>
+                    <div class="field">
+                      <label>Who</label>
+                      <select id="editRtKid_${t.id}">
+                        <option value="all" ${t.kid === 'all' ? 'selected' : ''}>All Children</option>${getKidIds().map(id => `<option value="${id}" ${t.kid === id ? 'selected' : ''}>${escHtml(state.kids[id].name)} Only</option>`).join('')}
+                      </select>
+                    </div>
+                  </div>
+                  <div class="field">
+                    <label>Task Title</label>
+                    <input type="text" id="editRtTitle_${t.id}" value="${escHtml(t.title)}">
+                  </div>
+                  <div class="field">
+                    <label>Short Description</label>
+                    <input type="text" id="editRtDesc_${t.id}" value="${escHtml(t.desc)}">
+                  </div>
+                  <div class="field">
+                    <label>ⓘ How to do this properly (one step per line)</label>
+                    <textarea id="editRtSteps_${t.id}" rows="3" style="resize:vertical;">${escHtml(stepsText)}</textarea>
+                  </div>
+                  <div class="row-2">
+                    <div class="field">
+                      <label>Time of Day</label>
+                      <select id="editRtPeriod_${t.id}">

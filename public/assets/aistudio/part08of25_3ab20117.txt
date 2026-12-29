@@ -1,0 +1,406 @@
+    const sc = state.spotChecks.find(s => s.id === spotId);
+    if (!sc) return;
+    if (!canEditKidProfile(sc.kidId)) {
+      showToast(`Read-only view — only ${state.kids[sc.kidId].name} can submit these photos.`);
+      return;
+    }
+    const photos = ui.stagedSpotPhotos[spotId] || [];
+    if (photos.length === 0) {
+      showToast('Add at least 1 photo first.');
+      return;
+    }
+    sc.photos = photos.slice();
+    sc.status = 'submitted';
+    sc.submittedAt = new Date().toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
+    delete ui.stagedSpotPhotos[spotId];
+    recordKidActivity(sc.kidId);
+    state.history.unshift({
+      id: 'h_' + Date.now(),
+      text: `${state.kids[sc.kidId].name} sent ${sc.photos.length} spot check photo(s) for ${sc.room}`,
+      time: formatDateNice()
+    });
+    saveState();
+    showToast(`📸 Sent ${sc.photos.length} photo(s) to Admin!`);
+    render();
+  }
+
+  function sendSpotCheckRequest() {
+    const kidId = ui.spotTargetKid;
+    const room = ui.spotRoom === 'Custom'
+      ? (ui.spotCustomRoom.trim() || 'Room Check')
+      : ui.spotRoom;
+
+    state.spotChecks.unshift({
+      id: 'sc_' + Date.now(),
+      kidId,
+      room,
+      status: 'requested',
+      photos: [],
+      note: '',
+      requestedAt: new Date().toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }),
+      submittedAt: ''
+    });
+
+    state.history.unshift({
+      id: 'h_' + Date.now(),
+      text: `Spot check requested for ${state.kids[kidId].name} (${room})`,
+      time: formatDateNice()
+    });
+    ui.spotModalOpen = false;
+    ui.spotCustomRoom = '';
+    saveState();
+    showToast(`📸 Spot check requested for ${state.kids[kidId].name} (${room})!`);
+    render();
+  }
+
+  function passSpotCheck(spotId) {
+    const sc = state.spotChecks.find(s => s.id === spotId);
+    if (!sc) return;
+    sc.status = 'passed';
+    state.history.unshift({
+      id: 'h_' + Date.now(),
+      text: `Passed spot check for ${state.kids[sc.kidId].name} (${sc.room})`,
+      time: formatDateNice()
+    });
+    saveState();
+    showToast(`✓ Spot check passed for ${state.kids[sc.kidId].name}!`);
+    render();
+  }
+
+  function confirmSpotSendBack() {
+    const sc = state.spotChecks.find(s => s.id === ui.spotRejectId);
+    if (!sc) return;
+    sc.status = 'requested';
+    sc.note = ui.spotRejectNote.trim() || 'Not quite tidy yet — take fresh photos once sorted';
+    sc.photos = [];
+    sc.requestedAt = new Date().toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
+    state.history.unshift({
+      id: 'h_' + Date.now(),
+      text: `Sent back ${state.kids[sc.kidId].name}'s ${sc.room} spot check: ${sc.note}`,
+      time: formatDateNice()
+    });
+    ui.spotRejectId = null;
+    saveState();
+    showToast('Sent back — photo request re-opened on their screen.');
+    render();
+  }
+
+  function applyBehaviorXp(kidId, delta, label, icon = '⭐') {
+    const kid = state.kids[kidId];
+    if (!kid || !delta) return;
+    const prevXp = kid.xp;
+    const nextXp = Math.max(0, prevXp + Number(delta));
+    kid.xp = nextXp;
+
+    const signStr = delta > 0 ? `+${delta}` : `${delta}`;
+    const timeStr = new Date().toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
+    const noticeId = 'bn_' + Date.now() + '_' + Math.floor(Math.random() * 1000);
+    const histId = 'h_' + Date.now() + '_' + Math.floor(Math.random() * 1000);
+
+    if (!Array.isArray(state.behaviorNotices)) state.behaviorNotices = [];
+    state.behaviorNotices.unshift({
+      id: noticeId,
+      kidId,
+      icon,
+      label,
+      xp: Number(delta),
+      time: timeStr
+    });
+
+    state.history.unshift({
+      id: histId,
+      text: `${icon} ${kid.name}: ${signStr} XP — ${label}`,
+      time: formatDateNice()
+    });
+
+    ui.lastBehaviorAction = {
+      kidId,
+      prevXp,
+      noticeId,
+      histId,
+      summary: `${kid.name} (${signStr} XP: ${label})`
+    };
+
+    saveState();
+    showToast(`${icon} ${kid.name}: ${signStr} XP (${label})`);
+    render();
+  }
+
+  function undoLastBehavior() {
+    const last = ui.lastBehaviorAction;
+    if (!last || !state.kids[last.kidId]) return;
+    state.kids[last.kidId].xp = last.prevXp;
+    state.behaviorNotices = (state.behaviorNotices || []).filter(n => n.id !== last.noticeId);
+    state.history = state.history.filter(h => h.id !== last.histId);
+    ui.lastBehaviorAction = null;
+    saveState();
+    showToast(`↩ Undid: ${last.summary}`);
+    render();
+  }
+
+  function makeInitialAvatar(name, accentColor) {
+    const letter = (String(name || '?').trim().charAt(0) || '?').toUpperCase();
+    const bg = accentColor || '#1769D2';
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120">
+      <rect width="120" height="120" rx="60" fill="${bg}"/>
+      <circle cx="60" cy="60" r="54" fill="none" stroke="rgba(255,255,255,0.22)" stroke-width="2"/>
+      <text x="60" y="76" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, Segoe UI, sans-serif" font-size="52" font-weight="800" fill="#ffffff" letter-spacing="-2">${letter}</text>
+    </svg>`;
+    return "data:image/svg+xml;utf8," + encodeURIComponent(svg);
+  }
+
+  function renderKidAvatar(kid, sizePx = 38) {
+    const imgSrc = (kid && kid.profilePhoto)
+      ? kid.profilePhoto
+      : makeInitialAvatar(kid ? kid.name : '?', kid ? kid.avatarColor : '#1769D2');
+    return `<img src="${imgSrc}" alt="${escHtml(kid ? kid.name : '')}" style="width:${sizePx}px;height:${sizePx}px;border-radius:50%;object-fit:cover;display:block;">`;
+  }
+
+  window._handleKidProfilePhoto = async function(kidId, inputEl) {
+    if (!state.kids[kidId]) return;
+    if (deviceOwner !== 'shared' && deviceOwner !== kidId) {
+      showToast(`🔒 Only ${state.kids[kidId].name} can update their own profile photo on their phone.`);
+      ui.profilePhotoPickerKidId = null;
+      render();
+      return;
+    }
+    const file = inputEl.files && inputEl.files[0];
+    if (!file) return;
+    const dataUrl = await compressImageFile(file);
+    state.kids[kidId].profilePhoto = dataUrl;
+    recordKidActivity(kidId);
+    saveState();
+    ui.profilePhotoPickerKidId = null;
+    showToast(`📸 Updated ${state.kids[kidId].name}'s profile photo!`);
+    render();
+  };
+
+
+  window._handleJobProofPhoto = async function(jobId, slot, inputEl) {
+    if (!canEditKidProfile(ui.profile)) {
+      showToast('Read-only view — switch to that child tab to attach photos.');
+      return;
+    }
+    const file = inputEl.files && inputEl.files[0];
+    if (!file) return;
+    const dataUrl = await compressImageFile(file);
+    const todayStr = getTodayStr();
+    const key = `${ui.profile}_${todayStr}_${jobId}`;
+    if (!state.jobProofs) state.jobProofs = {};
+    if (!state.jobProofs[key]) state.jobProofs[key] = { before: '', after: '' };
+    if (slot === 'after' && !state.jobProofs[key].before) {
+      showToast('Take a Before photo first.');
+      return;
+    }
+    state.jobProofs[key][slot] = dataUrl;
+    recordKidActivity(ui.profile);
+    saveState();
+    showToast(`${slot === 'before' ? 'Before' : 'After'} photo attached!`);
+    render();
+  };
+
+  window._handleTaskProofPhoto = async function(kidId, taskId, inputEl) {
+    const task = state.routineTasks.find(t => t.id === taskId);
+    if (!task) return;
+    if (!canEditKidProfile(kidId) && !task.sharedTeam) {
+      showToast(`🔒 Read-only view — only ${state.kids[deviceOwner].name} can attach task proof here.`);
+      return;
+    }
+    const files = Array.from(inputEl.files || []);
+    if (!files.length) return;
+    const todayStr = getTodayStr();
+    const targetKids = task.sharedTeam ? getKidIds() : [kidId];
+    const proofTime = new Date().toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
+    const existingList = (() => {
+      const cur = (state.dailyProgress[todayStr] && state.dailyProgress[todayStr][kidId] && state.dailyProgress[todayStr][kidId].taskProofs && state.dailyProgress[todayStr][kidId].taskProofs[taskId]) || [];
+      if (Array.isArray(cur)) return cur.slice();
+      return cur ? [cur] : [];
+    })();
+    for (const file of files) {
+      if (existingList.length >= 6) {
+        showToast('Max 6 proof photos per task.');
+        break;
+      }
+      const dataUrl = await compressImageFile(file);
+      existingList.push(dataUrl);
+    }
+    targetKids.forEach(k => {
+      const rec = ensureDayRecord(todayStr, k);
+      if (!rec.taskProofs) rec.taskProofs = {};
+      if (!rec.taskProofTimes) rec.taskProofTimes = {};
+      rec.taskProofs[taskId] = existingList.slice();
+      rec.taskProofTimes[taskId] = proofTime;
+    });
+    const actorId = canEditKidProfile(kidId) ? kidId : deviceOwner;
+    recordKidActivity(actorId);
+    saveState();
+    showToast(`📷 ${existingList.length} proof photo${existingList.length > 1 ? 's' : ''} attached!`);
+    render();
+  };
+
+  function adminOverrideTask(kidId, taskId, mode = 'toggle', note = '', targetDateStr = null) {
+    const todayStr = targetDateStr || getTodayStr();
+    const task = state.routineTasks.find(t => t.id === taskId);
+    if (!task) return;
+    const targetKids = task.sharedTeam ? getKidIds() : [kidId];
+    const nowTime = new Date().toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
+
+    if (mode === 'flag') {
+      const cleanNote = (note || '').trim() || 'Sent back by Admin — please complete properly';
+      targetKids.forEach(k => {
+        const rec = ensureDayRecord(todayStr, k);
+        rec.completedIds = rec.completedIds.filter(id => id !== taskId);
+        if (!rec.taskAudit) rec.taskAudit = {};
+        rec.taskAudit[taskId] = { status: 'flagged', note: cleanNote, time: nowTime };
+      });
+      if (!Array.isArray(state.behaviorNotices)) state.behaviorNotices = [];
+      targetKids.forEach(k => {
+        state.behaviorNotices.unshift({
+          id: 'bn_' + Date.now() + '_' + k,
+          kidId: k,
+          icon: '🚩',
+          label: `Task Flagged (${task.title}): ${cleanNote}`,
+          xp: -10,
+          time: nowTime
+        });
+      });
+      state.history.unshift({
+        id: 'h_' + Date.now(),
+        text: `Admin flagged "${task.title}" for ${state.kids[kidId].name}: ${cleanNote}`,
+        time: formatDateNice()
+      });
+      saveState();
+      showToast(`Flagged & pushed note to ${state.kids[kidId].name}`);
+      render();
+      return;
+    }
+
+    let anyUnchecked = false;
+    targetKids.forEach(k => {
+      const rec = ensureDayRecord(todayStr, k);
+      if (!rec.completedIds.includes(taskId)) anyUnchecked = true;
+    });
+    const shouldComplete = mode === 'verify' ? true : anyUnchecked;
+    targetKids.forEach(k => {
+      const rec = ensureDayRecord(todayStr, k);
+      if (!rec.taskAudit) rec.taskAudit = {};
+      if (shouldComplete) {
+        if (!rec.completedIds.includes(taskId)) rec.completedIds.push(taskId);
+        rec.taskAudit[taskId] = { status: 'verified', note: 'Verified by Admin', time: nowTime };
+      } else {
+        rec.completedIds = rec.completedIds.filter(id => id !== taskId);
+        delete rec.taskAudit[taskId];
+      }
+    });
+    state.history.unshift({
+      id: 'h_' + Date.now(),
+      text: `Admin ${shouldComplete ? 'verified' : 'unchecked'} "${task.title}" for ${state.kids[kidId].name}`,
+      time: formatDateNice()
+    });
+    saveState();
+    showToast(`${shouldComplete ? 'Verified' : 'Unchecked'}: ${task.title}`);
+    render();
+  }
+
+  function adminOverrideBonusJob(kidId, jobId) {
+    const job = state.bonusJobs.find(j => j.id === jobId);
+    if (!job) return;
+    const kid = state.kids[kidId];
+    const existingApproved = state.claims.find(c => c.jobId === jobId && c.kidId === kidId && c.status === 'approved' && c.dateStr === getTodayStr());
+    if (existingApproved) {
+      existingApproved.status = 'revoked';
+      kid.xp = Math.max(0, kid.xp - Number(existingApproved.xp || 0));
+      state.history.unshift({
+        id: 'h_' + Date.now(),
+        text: `Admin reversed bonus job "${job.title}" for ${kid.name} (-${existingApproved.xp} XP)`,
+        time: formatDateNice()
+      });
+      saveState();
+      showToast(`Reversed "${job.title}" for ${kid.name}`);
+      render();
+      return;
+    }
+    const pendingClaim = state.claims.find(c => c.jobId === jobId && c.kidId === kidId && c.status === 'pending');
+    if (pendingClaim) {
+      approveClaim(pendingClaim.id);
+      return;
+    }
+    state.claims.unshift({
+      id: 'cl_' + Date.now(),
+      jobId: job.id,
+      jobTitle: job.title,
+      xp: Number(job.xp),
+      kidId,
+      status: 'approved',
+      reason: 'Admin override',
+      createdAt: new Date().toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }),
+      dateStr: getTodayStr(),
+      cycleKey: getPayCycleKey()
+    });
+    kid.xp += Number(job.xp);
+    const cdHours = Number(job.cooldownHours || 0);
+    if (cdHours > 0) {
+      job.cooldownUntil = Date.now() + cdHours * 3600 * 1000;
+      job.lastApprovedBy = kid.name;
+    }
+    if (job.capType === 'oneoff') job.active = false;
+    state.history.unshift({
+      id: 'h_' + Date.now(),
+      text: `Admin completed bonus job "${job.title}" for ${kid.name} (+${job.xp} XP)`,
+      time: formatDateNice()
+    });
+    saveState();
+    showToast(`Completed "${job.title}" for ${kid.name} (+${job.xp} XP)`);
+    render();
+  }
+
+  function toggleRoutineTask(kidId, taskId) {
+    const todayStr = getTodayStr();
+    const task = state.routineTasks.find(t => t.id === taskId);
+    if (!task) return;
+
+    if (!canEditKidProfile(kidId) && !task.sharedTeam) {
+      showToast(`🔒 Read-only mode — switch to ${state.kids[deviceOwner].name}'s tab to tick your tasks.`);
+      return;
+    }
+
+    const currentRec = ensureDayRecord(todayStr, kidId);
+    if (currentRec.completedIds.includes(taskId) && !currentRec.excused) {
+      showToast('Completed standards are locked — ask Admin to undo if needed.');
+      return;
+    }
+    const shouldCheck = true;
+    const timeCheck = getRoutineTimeStatus(task, new Date());
+    if (shouldCheck && !timeCheck.allowed) {
+      showToast(`🔒 ${timeCheck.lockedReason}`);
+      return;
+    }
+
+    const actorId = canEditKidProfile(kidId) ? kidId : deviceOwner;
+    const targetKids = task.sharedTeam ? getKidIds() : [kidId];
+
+    targetKids.forEach(k => {
+      const rec = ensureDayRecord(todayStr, k);
+      if (shouldCheck) {
+        if (!rec.completedIds.includes(taskId)) rec.completedIds.push(taskId);
+      } else {
+        rec.completedIds = rec.completedIds.filter(id => id !== taskId);
+      }
+    });
+
+    recordKidActivity(actorId);
+    saveState();
+    if (task.sharedTeam && shouldCheck) {
+      showToast('Team task ticked off for all children!');
+    }
+    render();
+  }
+
+  function claimBonusJob(kidId, jobId) {
+    if (!canEditKidProfile(kidId)) {
+      showToast(`🔒 Read-only mode — only ${state.kids[kidId].name} can claim jobs on their tab.`);
+      return;
+    }
+    const bonusTime = getBonusJobTimeStatus(new Date());
+    if (!bonusTime.allowed) {
+      showToast(`🔒 ${bonusTime.lockedReason}`);
