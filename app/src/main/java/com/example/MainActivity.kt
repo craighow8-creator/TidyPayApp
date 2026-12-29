@@ -974,6 +974,16 @@ private fun TidyPayApp(
                                             onConsumeDeepLinkFocus = {
                                                 deepLinkFocusItemType = null
                                                 deepLinkFocusItemId = null
+                                            },
+                                            onCompleteAllToday = {
+                                                if (isSetupPreview) {
+                                                    quickSetupMode = QuickSetupMode.CHILD_FIRST
+                                                } else {
+                                                    viewModel.completeTodayStandards(activeChild, data.activeChildStandards, data.settings)
+                                                }
+                                            },
+                                            onStandardProofAttached = { _, _ ->
+                                                if (!isSetupPreview) viewModel.onStandardProofSaved()
                                             }
                                         )
 

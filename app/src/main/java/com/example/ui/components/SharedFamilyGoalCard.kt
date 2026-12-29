@@ -301,7 +301,7 @@ fun SharedFamilyGoalCard(
                     },
                     enabled = canEdit && activeChild.balancePence >= 100L && activeChild.pointsBalance >= pts100,
                     shape = RoundedCornerShape(TidyTokens.ButtonRadius),
-                    colors = ButtonDefaults.buttonColors(containerColor = TidyEmerald),
+                    colors = ButtonDefaults.buttonColors(containerColor = TidyEmerald, contentColor = Color.White),
                     contentPadding = PaddingValues(horizontal = 10.dp, vertical = 12.dp),
                     modifier = Modifier
                         .weight(1f)

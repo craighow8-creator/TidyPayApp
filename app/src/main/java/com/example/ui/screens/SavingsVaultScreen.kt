@@ -276,12 +276,6 @@ fun SavingsVaultScreen(
                             .weight(1f)
                             .semantics { heading() }
                     )
-                    TextButton(
-                        onClick = onOpenParentMode,
-                        modifier = Modifier.heightIn(min = 48.dp)
-                    ) {
-                        Text("Manage", color = TidyPrimaryText, fontWeight = FontWeight.SemiBold)
-                    }
                 }
             }
 
@@ -381,7 +375,7 @@ fun SavingsVaultScreen(
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
                                     Text(
-                                        text = "Locked",
+                                        text = "Saved",
                                         style = MaterialTheme.typography.labelMedium,
                                         fontWeight = FontWeight.SemiBold,
                                         color = FinancialLockedText
@@ -468,7 +462,7 @@ fun SavingsVaultScreen(
                                     verticalArrangement = Arrangement.spacedBy(4.dp)
                                 ) {
                                     Text(
-                                        text = "Locked",
+                                        text = "Saved",
                                         style = MaterialTheme.typography.labelSmall,
                                         fontWeight = FontWeight.SemiBold,
                                         color = FinancialLockedText,
@@ -701,25 +695,27 @@ fun SavingsVaultScreen(
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     TidySectionHeader(title = "Recent Activity")
-                    TidyTextField(
-                        value = activitySearchQuery,
-                        onValueChange = { activitySearchQuery = it },
-                        label = "Search ledger",
-                        placeholder = "Search card spend, gifts, chores…",
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .testTag("wallet_activity_search_input")
-                    )
-                    TidyChipRow {
-                        TidyFilterChip(selected = activityFilter == "WEEK", onClick = { walletHaptics.tick(); activityFilter = "WEEK" }, label = "This Week")
-                        TidyFilterChip(selected = activityFilter == "MONTH", onClick = { walletHaptics.tick(); activityFilter = "MONTH" }, label = "This Month")
-                        TidyFilterChip(selected = activityFilter == "ALL", onClick = { walletHaptics.tick(); activityFilter = "ALL" }, label = "All Time")
-                    }
-                    TidyChipRow {
-                        TidyFilterChip(selected = activityTypeFilter == "ALL", onClick = { walletHaptics.tick(); activityTypeFilter = "ALL" }, label = "All Types")
-                        TidyFilterChip(selected = activityTypeFilter == "EARNED", onClick = { walletHaptics.tick(); activityTypeFilter = "EARNED" }, label = "Earned")
-                        TidyFilterChip(selected = activityTypeFilter == "SPENT", onClick = { walletHaptics.tick(); activityTypeFilter = "SPENT" }, label = "Spent & Card")
-                        TidyFilterChip(selected = activityTypeFilter == "GIFTS_IOUS", onClick = { walletHaptics.tick(); activityTypeFilter = "GIFTS_IOUS" }, label = "Gifts & IOUs")
+                    if (childTransactions.isNotEmpty()) {
+                        TidyTextField(
+                            value = activitySearchQuery,
+                            onValueChange = { activitySearchQuery = it },
+                            label = "Search ledger",
+                            placeholder = "Search card spend, gifts, chores…",
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .testTag("wallet_activity_search_input")
+                        )
+                        TidyChipRow {
+                            TidyFilterChip(selected = activityFilter == "WEEK", onClick = { walletHaptics.tick(); activityFilter = "WEEK" }, label = "This Week")
+                            TidyFilterChip(selected = activityFilter == "MONTH", onClick = { walletHaptics.tick(); activityFilter = "MONTH" }, label = "This Month")
+                            TidyFilterChip(selected = activityFilter == "ALL", onClick = { walletHaptics.tick(); activityFilter = "ALL" }, label = "All Time")
+                        }
+                        TidyChipRow {
+                            TidyFilterChip(selected = activityTypeFilter == "ALL", onClick = { walletHaptics.tick(); activityTypeFilter = "ALL" }, label = "All Types")
+                            TidyFilterChip(selected = activityTypeFilter == "EARNED", onClick = { walletHaptics.tick(); activityTypeFilter = "EARNED" }, label = "Earned")
+                            TidyFilterChip(selected = activityTypeFilter == "SPENT", onClick = { walletHaptics.tick(); activityTypeFilter = "SPENT" }, label = "Spent & Card")
+                            TidyFilterChip(selected = activityTypeFilter == "GIFTS_IOUS", onClick = { walletHaptics.tick(); activityTypeFilter = "GIFTS_IOUS" }, label = "Gifts & IOUs")
+                        }
                     }
                 }
             }
@@ -729,7 +725,7 @@ fun SavingsVaultScreen(
                     Box(modifier = Modifier.padding(horizontal = 16.dp)) {
                         TidyEmptyStateCard(
                             title = "No activity yet",
-                            subtitle = "Completed habits, extra jobs, vault transfers, and reward redemptions will appear here.",
+                            subtitle = "Completed ${TidyTerms.TERM_DAILY_STANDARDS_LOWER}, extra jobs, vault transfers, and reward redemptions will appear here.",
                             icon = Icons.AutoMirrored.Rounded.ReceiptLong,
                             iconTint = TidyPrimaryText,
                             iconContainerColor = StatusPurpleContainer

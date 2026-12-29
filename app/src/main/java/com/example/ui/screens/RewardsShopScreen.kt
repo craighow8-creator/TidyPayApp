@@ -150,12 +150,6 @@ fun RewardsShopScreen(
                             .weight(1f)
                             .semantics { heading() }
                     )
-                    TextButton(
-                        onClick = onOpenParentMode,
-                        modifier = Modifier.heightIn(min = 48.dp)
-                    ) {
-                        Text("Manage", color = TidyPrimaryText, fontWeight = FontWeight.SemiBold)
-                    }
                 }
             }
 
@@ -174,8 +168,16 @@ fun RewardsShopScreen(
                         activeChild.weekCompletedDays.isEmpty() -> "Start Day 1"
                         else -> "${activeChild.weekCompletedDays.size}/${data.settings.standardsUnlockDays} days done"
                     }
-                    val pillBg = if (cashoutUnlocked) TidyEmeraldContainer else StatusPurpleContainer
-                    val pillFg = if (cashoutUnlocked) TidyEmeraldOnContainer else StatusPurpleText
+                    val pillBg = when {
+                        pendingPence > 0L -> StatusAmberContainer
+                        cashoutUnlocked -> TidyEmeraldContainer
+                        else -> StatusPurpleContainer
+                    }
+                    val pillFg = when {
+                        pendingPence > 0L -> FinancialPendingText
+                        cashoutUnlocked -> TidyEmeraldOnContainer
+                        else -> StatusPurpleText
+                    }
                     BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
                         if (maxWidth < 310.dp || isLargeFont) {
                             Column(

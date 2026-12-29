@@ -1112,7 +1112,7 @@ private fun ChoreJobCard(
                                 label = "After Photo",
                                 file = afterFile,
                                 attached = hasAfter,
-                                locked = !hasBefore,
+                                locked = false,
                                 onCamera = onTakeAfterPhoto,
                                 modifier = Modifier.weight(1f)
                             )

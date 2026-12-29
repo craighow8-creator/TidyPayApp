@@ -272,7 +272,7 @@ internal fun CashoutAndVoucherCard(
     Surface(
         shape = RoundedCornerShape(20.dp),
         color = TidyCardWhite,
-        shadowElevation = 3.dp,
+        shadowElevation = 0.dp,
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = 16.dp)
@@ -409,7 +409,7 @@ internal fun SavingsVaultCard(
     Surface(
         shape = RoundedCornerShape(20.dp),
         color = TidyCardWhite,
-        shadowElevation = 3.dp,
+        shadowElevation = 0.dp,
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = 16.dp)

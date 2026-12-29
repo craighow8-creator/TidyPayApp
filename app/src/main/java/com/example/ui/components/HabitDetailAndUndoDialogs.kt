@@ -205,7 +205,9 @@ fun HabitDetailBottomSheet(
     onResetToStart: () -> Unit,
     onRequestUndoCompleted: () -> Unit,
     onOpenFullChecklist: () -> Unit,
-    onDismiss: () -> Unit
+    onDismiss: () -> Unit,
+    onTakePhotoProof: (() -> Unit)? = null,
+    cameraError: String? = null
 ) {
     val (icon, iconBg, iconTint) = when (standard.periodEnum) {
         StandardPeriod.MORNING -> Triple(Icons.Rounded.Bed, StatusPurpleContainer, StatusPurpleText)
@@ -587,6 +589,37 @@ fun HabitDetailBottomSheet(
                             Text("Undo Completion", color = StatusCoralText, fontWeight = FontWeight.SemiBold)
                         }
                     }
+                }
+            }
+
+            if (canEdit && onTakePhotoProof != null && (standard.requiresPhotoProof || proofFile != null) && !isTimeLocked) {
+                OutlinedButton(
+                    onClick = {
+                        haptics.tick()
+                        onTakePhotoProof()
+                    },
+                    shape = RoundedCornerShape(TidyTokens.ButtonRadius),
+                    border = BorderStroke(1.dp, TidyPrimaryText.copy(alpha = 0.4f)),
+                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 48.dp)
+                        .testTag("habit_detail_take_photo_button")
+                ) {
+                    Icon(Icons.Rounded.PhotoCamera, contentDescription = null, tint = TidyPrimaryText, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(8.dp))
+                    Text(
+                        text = if (proofFile != null) "Retake Live Proof Photo" else "Take Live Proof Photo",
+                        color = TidyPrimaryText,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                }
+                if (!cameraError.isNullOrBlank()) {
+                    Text(
+                        text = cameraError,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = StatusCoralText
+                    )
                 }
             }
 

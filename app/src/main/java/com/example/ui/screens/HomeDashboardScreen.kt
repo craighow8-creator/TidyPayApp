@@ -247,7 +247,9 @@ fun HomeDashboardScreen(
     deepLinkFocusItemType: String? = null,
     deepLinkFocusItemId: String? = null,
     deepLinkFocusTick: Int = 0,
-    onConsumeDeepLinkFocus: () -> Unit = {}
+    onConsumeDeepLinkFocus: () -> Unit = {},
+    onCompleteAllToday: (() -> Unit)? = null,
+    onStandardProofAttached: ((DailyStandard, String) -> Unit)? = null
 ) {
     val activeChild = data.activeChild ?: return
     val ageUi = remember(activeChild.ageModeEnum) { AgeModePresentation.forMode(activeChild.ageModeEnum) }
@@ -274,6 +276,8 @@ fun HomeDashboardScreen(
     var selectedStandardIdForDetail by remember { mutableStateOf<String?>(null) }
     var pendingUndoStandardId by remember { mutableStateOf<String?>(null) }
     var spotCameraError by remember { mutableStateOf<String?>(null) }
+    var standardCameraError by remember { mutableStateOf<String?>(null) }
+    var pendingPhotoStandard by remember { mutableStateOf<DailyStandard?>(null) }
     var inspectingAuditEvidence by remember { mutableStateOf<com.example.ui.components.AuditEvidenceUiModel?>(null) }
 
     val childActionNeededItems = remember(
@@ -343,6 +347,23 @@ fun HomeDashboardScreen(
             onProofUpdated()
         },
         onError = { msg -> spotCameraError = msg }
+    )
+
+    val standardCameraController = com.example.ui.components.rememberLiveCameraCaptureController(
+        proofStore = proofStore,
+        onCaptured = { result ->
+            val targetStd = pendingPhotoStandard
+            pendingPhotoStandard = null
+            standardCameraError = null
+            onProofUpdated()
+            if (targetStd != null) {
+                onStandardProofAttached?.invoke(targetStd, result.proofKey)
+            }
+        },
+        onError = { msg ->
+            pendingPhotoStandard = null
+            standardCameraError = msg
+        }
     )
 
     Box(
@@ -879,9 +900,34 @@ fun HomeDashboardScreen(
                                     onMarkDone = { applyStandardState(std, StandardTaskState.COMPLETED) },
                                     onRequestUndo = { pendingUndoStandardId = std.id }
                                 )
-                                if (idx < visibleStandards.lastIndex) {
+                                if (idx < visibleStandards.lastIndex || standards.size > 4) {
                                     TidyGroupedDivider(startIndent = 66.dp)
                                 }
+                            }
+                        }
+                        if (standards.size > 4) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .heightIn(min = 48.dp)
+                                    .clickable { onOpenDailyStandards() }
+                                    .padding(horizontal = 16.dp, vertical = 12.dp)
+                                    .testTag("home_standards_more_row"),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    text = "+${standards.size - 4} more ${com.example.TidyTerms.TERM_DAILY_STANDARDS_LOWER}",
+                                    style = MaterialTheme.typography.labelLarge,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = TidyPrimaryText
+                                )
+                                Icon(
+                                    imageVector = Icons.AutoMirrored.Rounded.ArrowForward,
+                                    contentDescription = "View all ${com.example.TidyTerms.TERM_DAILY_STANDARDS}",
+                                    tint = TidyPrimaryText,
+                                    modifier = Modifier.size(16.dp)
+                                )
                             }
                         }
                     }
@@ -901,7 +947,13 @@ fun HomeDashboardScreen(
                                 .heightIn(min = 48.dp)
                                 .clip(RoundedCornerShape(TidyTokens.ButtonRadius))
                                 .background(TidyEmerald)
-                                .clickable { onOpenDailyStandards() }
+                                .clickable {
+                                    if (onCompleteAllToday != null) {
+                                        onCompleteAllToday()
+                                    } else {
+                                        onOpenDailyStandards()
+                                    }
+                                }
                                 .padding(vertical = 12.dp)
                                 .testTag("complete_standards_cta"),
                             contentAlignment = Alignment.Center
@@ -1572,7 +1624,7 @@ fun HomeDashboardScreen(
                                 )
                             }
                             StatusPill(
-                                label = "Spin →",
+                                label = "Spin",
                                 containerColor = StatusPurpleContainer,
                                 contentColor = StatusPurpleText
                             )
@@ -1601,7 +1653,16 @@ fun HomeDashboardScreen(
             onResetToStart = { applyStandardState(selectedStandardForDetail, StandardTaskState.NOT_STARTED) },
             onRequestUndoCompleted = { pendingUndoStandardId = selectedStandardForDetail.id },
             onOpenFullChecklist = onOpenDailyStandards,
-            onDismiss = { selectedStandardIdForDetail = null }
+            onDismiss = {
+                standardCameraError = null
+                selectedStandardIdForDetail = null
+            },
+            onTakePhotoProof = {
+                pendingPhotoStandard = selectedStandardForDetail
+                standardCameraError = null
+                standardCameraController.launch(LocalProofStore.standardProofKey(selectedStandardForDetail.id))
+            },
+            cameraError = standardCameraError
         )
     }
 
@@ -2290,7 +2351,7 @@ private fun SiblingRivalryCard(
     Surface(
         shape = RoundedCornerShape(20.dp),
         color = TidyCardWhite,
-        shadowElevation = 3.dp,
+        shadowElevation = 0.dp,
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = 16.dp)
@@ -2304,7 +2365,7 @@ private fun SiblingRivalryCard(
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Icon(Icons.Rounded.EmojiEvents, contentDescription = null, tint = TidyGoldText, modifier = Modifier.size(20.dp))
                     Spacer(modifier = Modifier.width(8.dp))
-                    Text("Sibling Rivalry · Jobs Race", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = TidyNavyDeep)
+                    Text("Family Jobs Leaderboard", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = TidyNavyDeep)
                 }
                 StatusPill(
                     label = "${leader.name} Leads",

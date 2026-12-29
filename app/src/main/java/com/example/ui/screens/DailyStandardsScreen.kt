@@ -434,7 +434,7 @@ fun DailyStandardsScreen(
                                         cameraError = if (photoRequiredNoticeId == std.id) cameraError else null,
                                         onToggle = {
                                             when (std.taskState) {
-                                                StandardTaskState.NOT_STARTED -> applyStandardState(std, StandardTaskState.IN_PROGRESS)
+                                                StandardTaskState.NOT_STARTED,
                                                 StandardTaskState.IN_PROGRESS -> applyStandardState(std, StandardTaskState.COMPLETED)
                                                 StandardTaskState.COMPLETED -> pendingUndoStandardId = std.id
                                             }
@@ -486,10 +486,10 @@ fun DailyStandardsScreen(
                         )
                         Spacer(modifier = Modifier.width(8.dp))
                         Text(
-                            text = if (allDone && alreadyClaimedToday) {
-                                "Today's Standards Claimed ✓"
-                            } else {
-                                "Complete & Claim Today's Standards"
+                            text = when {
+                                allDone && alreadyClaimedToday -> "Today's Standards Claimed"
+                                lockedClaimMessage != null && !allDone -> "Available Later Today"
+                                else -> "Complete & Claim Today's Standards"
                             },
                             style = MaterialTheme.typography.titleMedium
                         )

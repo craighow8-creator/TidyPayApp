@@ -286,7 +286,7 @@ fun ChildScreenTimeBankCard(
                                     },
                                     enabled = canEdit,
                                     shape = RoundedCornerShape(TidyTokens.ButtonRadius),
-                                    colors = ButtonDefaults.buttonColors(containerColor = TidyEmerald),
+                                    colors = ButtonDefaults.buttonColors(containerColor = TidyEmerald, contentColor = Color.White),
                                     modifier = Modifier
                                         .weight(1f)
                                         .heightIn(min = 48.dp)
@@ -607,7 +607,7 @@ fun ParentScreenTimeBankCard(
                                     onResumeSession(child)
                                 },
                                 shape = RoundedCornerShape(12.dp),
-                                colors = ButtonDefaults.buttonColors(containerColor = TidyEmerald),
+                                colors = ButtonDefaults.buttonColors(containerColor = TidyEmerald, contentColor = Color.White),
                                 contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
                                 modifier = Modifier
                                     .minimumInteractiveComponentSize()
