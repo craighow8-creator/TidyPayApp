@@ -69,6 +69,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.credentials.CredentialManager
@@ -196,6 +197,7 @@ internal fun HouseholdSettingsSheet(
     val credentialManager = remember(context) { CredentialManager.create(context) }
 
     var newPin by remember { mutableStateOf("") }
+    var confirmPin by remember { mutableStateOf("") }
     var pinSavedFeedback by remember { mutableStateOf(false) }
     var budgetText by remember(data.settings.weeklyBudgetPence) {
         mutableStateOf(String.format(Locale.UK, "%.2f", data.settings.weeklyBudgetPence / 100.0))
@@ -261,8 +263,27 @@ internal fun HouseholdSettingsSheet(
 
             var selectedSettingsCategory by rememberSaveable(initialCategory) { mutableStateOf(initialCategory) }
             val settingsListState = rememberLazyListState()
+            var pinExpanded by rememberSaveable(selectedSettingsCategory) {
+                mutableStateOf(selectedSettingsCategory == HouseholdSettingsCategory.MORE)
+            }
+            var pendingScrollToPin by remember { mutableStateOf(false) }
             var pendingInviteChildId by remember(autoOpenInviteChildId) {
                 mutableStateOf(autoOpenInviteChildId)
+            }
+            LaunchedEffect(pendingScrollToPin, selectedSettingsCategory) {
+                if (pendingScrollToPin) {
+                    val targetIdx = settingsListState.layoutInfo.visibleItemsInfo
+                        .firstOrNull { it.key == "settings_change_pin" }?.index
+                    if (targetIdx != null) {
+                        settingsListState.animateScrollToItem(targetIdx)
+                    } else if (selectedSettingsCategory == HouseholdSettingsCategory.MORE) {
+                        settingsListState.animateScrollToItem(if (hasPendingSetupRecoveryCode) 3 else 2)
+                    } else {
+                        val lastIdx = (settingsListState.layoutInfo.totalItemsCount - 1).coerceAtLeast(0)
+                        settingsListState.animateScrollToItem(lastIdx)
+                    }
+                    pendingScrollToPin = false
+                }
             }
             LaunchedEffect(autoOpenInviteChildId) {
                 if (autoOpenInviteChildId != null) {
@@ -905,7 +926,8 @@ internal fun HouseholdSettingsSheet(
                             onToggleBiometric = onToggleBiometricUnlock,
                             onOpenChangePin = {
                                 pinSavedFeedback = false
-                                onShowMessage("Use the Change Parent PIN form below to update your PIN.")
+                                pinExpanded = true
+                                pendingScrollToPin = true
                             },
                             onRegenerateRecoveryCode = onRegenerateRecoveryCode,
                             hasPendingSetupRecoveryCode = hasPendingSetupRecoveryCode,
@@ -918,11 +940,12 @@ internal fun HouseholdSettingsSheet(
 
                     item(key = "settings_change_pin") {
                         val pinHasInput = newPin.isNotEmpty()
-                        val pinIsValid = newPin.length in 4..6
-                        val pinIsError = pinHasInput && !pinIsValid
-                        var pinExpanded by rememberSaveable(selectedSettingsCategory) {
-                            mutableStateOf(selectedSettingsCategory == HouseholdSettingsCategory.MORE)
-                        }
+                        val pinLengthValid = newPin.length in 4..6
+                        val pinIsError = pinHasInput && !pinLengthValid
+                        val confirmHasInput = confirmPin.isNotEmpty()
+                        val confirmMatches = confirmPin == newPin
+                        val confirmIsError = confirmHasInput && !confirmMatches
+                        val pinIsValid = pinLengthValid && confirmMatches
                         TidyCard(modifier = Modifier.testTag("settings_change_pin_card")) {
                             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                                 CollapsibleSettingsHeader(
@@ -936,89 +959,67 @@ internal fun HouseholdSettingsSheet(
                                     testTag = "settings_change_pin_toggle"
                                 )
                                 AnimatedVisibility(visible = pinExpanded) {
-                                    if (isLargeFont) {
-                                        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                                            TidyTextField(
-                                                value = newPin,
-                                                onValueChange = { v ->
-                                                    if (v.length <= 6 && v.all { it.isDigit() }) {
-                                                        newPin = v
-                                                        pinSavedFeedback = false
-                                                    }
-                                                },
-                                                label = "New PIN",
-                                                placeholder = "4–6 digits",
-                                                isError = pinIsError,
-                                                supportingText = {
-                                                    when {
-                                                        pinIsError -> Text("Need ${4 - newPin.length} more digit(s)", color = StatusCoralText)
-                                                        pinIsValid -> Text("Ready to save", color = TidyEmerald)
-                                                        pinSavedFeedback -> Text("Parent PIN updated ✓", color = TidyEmerald)
-                                                        else -> Text("4–6 numeric digits", color = TidyTextMuted)
-                                                    }
-                                                },
-                                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
-                                                modifier = Modifier.fillMaxWidth().testTag("parent_change_pin_input")
-                                            )
-                                            Button(
-                                                onClick = {
-                                                    onUpdatePin(newPin)
-                                                    newPin = ""
-                                                    pinSavedFeedback = true
-                                                },
-                                                enabled = pinIsValid,
-                                                shape = RoundedCornerShape(16.dp),
-                                                colors = ButtonDefaults.buttonColors(
-                                                    containerColor = MaterialTheme.colorScheme.primary,
-                                                    contentColor = MaterialTheme.colorScheme.onPrimary
-                                                ),
-                                                contentPadding = PaddingValues(horizontal = 20.dp, vertical = 14.dp),
-                                                modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp).testTag("parent_change_pin_button")
-                                            ) { Text("Update PIN") }
-                                        }
-                                    } else {
-                                        Row(
-                                            verticalAlignment = Alignment.Top,
-                                            horizontalArrangement = Arrangement.spacedBy(10.dp)
-                                        ) {
-                                            TidyTextField(
-                                                value = newPin,
-                                                onValueChange = { v ->
-                                                    if (v.length <= 6 && v.all { it.isDigit() }) {
-                                                        newPin = v
-                                                        pinSavedFeedback = false
-                                                    }
-                                                },
-                                                label = "New PIN",
-                                                placeholder = "4–6 digits",
-                                                isError = pinIsError,
-                                                supportingText = {
-                                                    when {
-                                                        pinIsError -> Text("Need ${4 - newPin.length} more digit(s)", color = StatusCoralText)
-                                                        pinIsValid -> Text("Ready to save", color = TidyEmerald)
-                                                        pinSavedFeedback -> Text("Parent PIN updated ✓", color = TidyEmerald)
-                                                        else -> Text("4–6 numeric digits", color = TidyTextMuted)
-                                                    }
-                                                },
-                                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
-                                                modifier = Modifier.weight(1f).testTag("parent_change_pin_input")
-                                            )
-                                            Button(
-                                                onClick = {
-                                                    onUpdatePin(newPin)
-                                                    newPin = ""
-                                                    pinSavedFeedback = true
-                                                },
-                                                enabled = pinIsValid,
-                                                shape = RoundedCornerShape(16.dp),
-                                                colors = ButtonDefaults.buttonColors(
-                                                    containerColor = MaterialTheme.colorScheme.primary,
-                                                    contentColor = MaterialTheme.colorScheme.onPrimary
-                                                ),
-                                                contentPadding = PaddingValues(horizontal = 20.dp, vertical = 14.dp),
-                                                modifier = Modifier.padding(top = 4.dp).heightIn(min = 52.dp).testTag("parent_change_pin_button")
-                                            ) { Text("Update") }
-                                        }
+                                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                        TidyTextField(
+                                            value = newPin,
+                                            onValueChange = { v ->
+                                                if (v.length <= 6 && v.all { it.isDigit() }) {
+                                                    newPin = v
+                                                    pinSavedFeedback = false
+                                                }
+                                            },
+                                            label = "New PIN",
+                                            placeholder = "4–6 digits",
+                                            isError = pinIsError,
+                                            visualTransformation = PasswordVisualTransformation(),
+                                            supportingText = {
+                                                when {
+                                                    pinIsError -> Text("Need ${4 - newPin.length} more digit(s)", color = StatusCoralText)
+                                                    pinSavedFeedback -> Text("Parent PIN updated", color = TidyEmeraldOnContainer)
+                                                    else -> Text("4–6 numeric digits", color = TidyTextMuted)
+                                                }
+                                            },
+                                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
+                                            modifier = Modifier.fillMaxWidth().testTag("parent_change_pin_input")
+                                        )
+                                        TidyTextField(
+                                            value = confirmPin,
+                                            onValueChange = { v ->
+                                                if (v.length <= 6 && v.all { it.isDigit() }) {
+                                                    confirmPin = v
+                                                    pinSavedFeedback = false
+                                                }
+                                            },
+                                            label = "Confirm New PIN",
+                                            placeholder = "Re-enter PIN",
+                                            isError = confirmIsError,
+                                            visualTransformation = PasswordVisualTransformation(),
+                                            supportingText = {
+                                                when {
+                                                    confirmIsError -> Text("PINs do not match", color = StatusCoralText)
+                                                    pinIsValid -> Text("Ready to save", color = TidyEmeraldOnContainer)
+                                                    else -> Text("Confirm to prevent accidental lockout", color = TidyTextMuted)
+                                                }
+                                            },
+                                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
+                                            modifier = Modifier.fillMaxWidth().testTag("parent_confirm_pin_input")
+                                        )
+                                        Button(
+                                            onClick = {
+                                                onUpdatePin(newPin)
+                                                newPin = ""
+                                                confirmPin = ""
+                                                pinSavedFeedback = true
+                                            },
+                                            enabled = pinIsValid,
+                                            shape = RoundedCornerShape(16.dp),
+                                            colors = ButtonDefaults.buttonColors(
+                                                containerColor = MaterialTheme.colorScheme.primary,
+                                                contentColor = MaterialTheme.colorScheme.onPrimary
+                                            ),
+                                            contentPadding = PaddingValues(horizontal = 20.dp, vertical = 14.dp),
+                                            modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp).testTag("parent_change_pin_button")
+                                        ) { Text("Update PIN") }
                                     }
                                 }
                             }

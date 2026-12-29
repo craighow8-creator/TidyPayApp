@@ -582,7 +582,9 @@ fun TidyTextField(
     maxLines: Int = if (singleLine) 1 else 5,
     keyboardOptions: KeyboardOptions = KeyboardOptions.Default,
     keyboardActions: KeyboardActions = KeyboardActions.Default,
-    visualTransformation: VisualTransformation = VisualTransformation.None
+    visualTransformation: VisualTransformation = VisualTransformation.None,
+    enabled: Boolean = true,
+    textStyle: TextStyle = LocalTextStyle.current
 ) {
     val interactionSource = remember { MutableInteractionSource() }
     val isFocused by interactionSource.collectIsFocusedAsState()
@@ -655,6 +657,8 @@ fun TidyTextField(
         keyboardOptions = keyboardOptions,
         keyboardActions = keyboardActions,
         visualTransformation = visualTransformation,
+        enabled = enabled,
+        textStyle = textStyle,
         shape = RoundedCornerShape(TidyTokens.InputRadius),
         colors = OutlinedTextFieldDefaults.colors(
             focusedContainerColor = TidySurfaceSubtle,

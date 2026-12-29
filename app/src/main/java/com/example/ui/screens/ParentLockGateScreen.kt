@@ -53,6 +53,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.heading
@@ -66,6 +68,7 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.example.ui.components.BiometricAuthHelper
+import com.example.ui.components.TidyTextField
 import com.example.ui.components.TidyTokens
 import com.example.ui.components.rememberTidyHaptics
 import com.example.ui.components.tabular
@@ -121,6 +124,7 @@ fun ParentLockGateScreen(
     var shakeTrigger by remember { mutableIntStateOf(0) }
     var biometricAutoPrompted by remember { mutableStateOf(false) }
     var nowMs by remember { mutableLongStateOf(System.currentTimeMillis()) }
+    val pinFocusRequester = remember { FocusRequester() }
 
     val remainingLockoutSec = ((lockoutUntilMs - nowMs) / 1000L).coerceAtLeast(0L)
     val isLockedOut = remainingLockoutSec > 0L
@@ -146,7 +150,12 @@ fun ParentLockGateScreen(
     }
 
     fun launchBiometricPrompt() {
-        val activity = BiometricAuthHelper.findFragmentActivity(context) ?: return
+        val activity = BiometricAuthHelper.findFragmentActivity(context)
+        if (activity == null) {
+            onShowMessage("Biometrics unavailable on this screen. Use your Parent PIN.")
+            runCatching { pinFocusRequester.requestFocus() }
+            return
+        }
         BiometricAuthHelper.showParentUnlockPrompt(
             activity = activity,
             onSuccess = {
@@ -155,6 +164,7 @@ fun ParentLockGateScreen(
             },
             onUsePinFallback = {
                 onClearError()
+                runCatching { pinFocusRequester.requestFocus() }
             },
             onCancelled = { /* Stay calmly on the lock screen with PIN ready */ },
             onError = { err ->
@@ -321,7 +331,7 @@ fun ParentLockGateScreen(
                         }
 
                         if (!recoveryMode) {
-                            OutlinedTextField(
+                            TidyTextField(
                                 value = pinInput,
                                 onValueChange = { raw ->
                                     if (raw.length <= 6 && raw.all { it.isDigit() }) {
@@ -329,8 +339,8 @@ fun ParentLockGateScreen(
                                         onClearError()
                                     }
                                 },
-                                label = { Text("Parent PIN (4–6 digits)") },
-                                placeholder = { Text("••••") },
+                                label = "Parent PIN (4–6 digits)",
+                                placeholder = "••••",
                                 enabled = !isLockedOut,
                                 isError = !errorMessage.isNullOrBlank(),
                                 visualTransformation = PasswordVisualTransformation(),
@@ -342,18 +352,19 @@ fun ParentLockGateScreen(
                                 singleLine = true,
                                 modifier = Modifier
                                     .fillMaxWidth()
+                                    .focusRequester(pinFocusRequester)
                                     .tidyShake(shakeTrigger)
                                     .testTag("parent_lock_gate_pin_input")
                             )
                         } else {
-                            OutlinedTextField(
+                            TidyTextField(
                                 value = recoveryInput,
                                 onValueChange = { raw ->
                                     recoveryInput = raw.uppercase()
                                     onClearError()
                                 },
-                                label = { Text("One-Time Recovery Code") },
-                                placeholder = { Text("ABCD-EFGH") },
+                                label = "One-Time Recovery Code",
+                                placeholder = "ABCD-EFGH",
                                 isError = !errorMessage.isNullOrBlank(),
                                 textStyle = MaterialTheme.typography.titleMedium.copy(fontFamily = FontFamily.Monospace),
                                 keyboardOptions = KeyboardOptions(
@@ -378,7 +389,9 @@ fun ParentLockGateScreen(
                                     .testTag("parent_lock_gate_error")
                             ) {
                                 Text(
-                                    text = if (isLockedOut) {
+                                    text = if (recoveryMode && !errorMessage.isNullOrBlank()) {
+                                        errorMessage.orEmpty()
+                                    } else if (isLockedOut) {
                                         "Too many attempts. Try again in ${remainingLockoutSec}s."
                                     } else {
                                         errorMessage.orEmpty()
