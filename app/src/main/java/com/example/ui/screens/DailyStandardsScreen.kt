@@ -591,8 +591,7 @@ private fun StandardChecklistCard(
                 val visualStateKey = if (timeGate.isLocked) "LOCKED" else taskState.name
                 Box(
                     modifier = Modifier
-                        .minimumInteractiveComponentSize()
-                        .size(30.dp)
+                        .size(48.dp)
                         .clip(CircleShape)
                         .semantics {
                             role = Role.Checkbox
@@ -1278,7 +1277,7 @@ fun StandardsHistorySheet(
                         HISTORY_WEEK_DAY_CODES.forEachIndexed { idx, code ->
                             val isToday = idx == todayIndex
                             Box(
-                                modifier = Modifier.width(34.dp),
+                                modifier = Modifier.weight(1f),
                                 contentAlignment = Alignment.Center
                             ) {
                                 Text(
@@ -1287,7 +1286,8 @@ fun StandardsHistorySheet(
                                     fontWeight = if (isToday) FontWeight.SemiBold else FontWeight.Medium,
                                     color = if (isToday) TidyPrimaryText else TidyTextSecondary,
                                     maxLines = 1,
-                                    softWrap = false
+                                    softWrap = false,
+                                    overflow = TextOverflow.Ellipsis
                                 )
                             }
                         }

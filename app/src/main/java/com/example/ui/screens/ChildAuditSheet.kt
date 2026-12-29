@@ -7,6 +7,8 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
@@ -535,14 +537,17 @@ fun ChildAuditSheet(
                         border = BorderStroke(1.dp, TidyOutlineSubtle),
                         modifier = Modifier.fillMaxWidth()
                     ) {
-                        Row(
+                        Column(
                             modifier = Modifier.padding(14.dp),
-                            verticalAlignment = Alignment.CenterVertically
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
-                            Column(modifier = Modifier.weight(1f)) {
+                            Column(modifier = Modifier.fillMaxWidth()) {
                                 Text(std.title, style = MaterialTheme.typography.titleSmall, color = TidyTextPrimary)
                                 Spacer(modifier = Modifier.height(4.dp))
-                                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                FlowRow(
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
                                     StatusPill(
                                         label = when {
                                             std.flaggedNote.isNotBlank() -> "Flagged"
@@ -570,23 +575,29 @@ fun ChildAuditSheet(
                                     Text(std.flaggedNote, style = MaterialTheme.typography.bodySmall, color = StatusCoralText)
                                 }
                             }
-                            IconButton(onClick = {
-                                haptics.confirm()
-                                onVerifyOrFlagStandard(std, true, true, "")
-                            }) {
-                                Icon(Icons.Rounded.CheckCircle, contentDescription = "Verify ${std.title}", tint = TidyEmerald)
-                            }
-                            IconButton(onClick = {
-                                haptics.tick()
-                                onVerifyOrFlagStandard(std, false, false, "")
-                            }) {
-                                Icon(Icons.AutoMirrored.Rounded.Undo, contentDescription = "Undo ${std.title}", tint = TidyTextSecondary)
-                            }
-                            IconButton(onClick = {
-                                haptics.tick()
-                                flaggingStandard = std
-                            }) {
-                                Icon(Icons.Rounded.Flag, contentDescription = "Flag ${std.title}", tint = StatusCoralText)
+                            FlowRow(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.End),
+                                verticalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                IconButton(onClick = {
+                                    haptics.confirm()
+                                    onVerifyOrFlagStandard(std, true, true, "")
+                                }) {
+                                    Icon(Icons.Rounded.CheckCircle, contentDescription = "Verify ${std.title}", tint = TidyEmerald)
+                                }
+                                IconButton(onClick = {
+                                    haptics.tick()
+                                    onVerifyOrFlagStandard(std, false, false, "")
+                                }) {
+                                    Icon(Icons.AutoMirrored.Rounded.Undo, contentDescription = "Undo ${std.title}", tint = TidyTextSecondary)
+                                }
+                                IconButton(onClick = {
+                                    haptics.tick()
+                                    flaggingStandard = std
+                                }) {
+                                    Icon(Icons.Rounded.Flag, contentDescription = "Flag ${std.title}", tint = StatusCoralText)
+                                }
                             }
                         }
                     }
@@ -607,11 +618,11 @@ fun ChildAuditSheet(
                         color = TidyCanvas,
                         modifier = Modifier.fillMaxWidth()
                     ) {
-                        Row(
+                        Column(
                             modifier = Modifier.padding(12.dp),
-                            verticalAlignment = Alignment.CenterVertically
+                            verticalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
-                            Column(modifier = Modifier.weight(1f)) {
+                            Column(modifier = Modifier.fillMaxWidth()) {
                                 Text(chore.title, style = MaterialTheme.typography.titleSmall)
                                 Text(
                                     "${chore.statusEnum.label} · ${formatCurrencyPence(chore.rewardPence, currencySymbol)}",
@@ -619,25 +630,31 @@ fun ChildAuditSheet(
                                     color = TidyTextSecondary
                                 )
                             }
-                            if (chore.statusEnum != ChoreStatus.APPROVED) {
+                            FlowRow(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
+                                verticalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                if (chore.statusEnum != ChoreStatus.APPROVED) {
+                                    TextButton(
+                                        onClick = {
+                                            haptics.confirm()
+                                            onQuickApproveChore(chore)
+                                        },
+                                        modifier = Modifier.heightIn(min = 48.dp)
+                                    ) {
+                                        Text("Pay Now", color = TidyEmeraldOnContainer, fontWeight = FontWeight.Bold)
+                                    }
+                                }
                                 TextButton(
                                     onClick = {
-                                        haptics.confirm()
-                                        onQuickApproveChore(chore)
+                                        haptics.tick()
+                                        onQuickReleaseChore(chore)
                                     },
                                     modifier = Modifier.heightIn(min = 48.dp)
                                 ) {
-                                    Text("Pay Now", color = TidyEmerald, fontWeight = FontWeight.Bold)
+                                    Text("Reset", color = StatusAmberText)
                                 }
-                            }
-                            TextButton(
-                                onClick = {
-                                    haptics.tick()
-                                    onQuickReleaseChore(chore)
-                                },
-                                modifier = Modifier.heightIn(min = 48.dp)
-                            ) {
-                                Text("Reset", color = StatusAmberText)
                             }
                         }
                     }

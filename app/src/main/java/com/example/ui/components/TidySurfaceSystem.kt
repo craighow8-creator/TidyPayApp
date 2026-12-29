@@ -107,7 +107,7 @@ fun TidySectionHeader(
             style = MaterialTheme.typography.titleMedium,
             fontWeight = FontWeight.SemiBold,
             color = TidyNavyDeep,
-            maxLines = 1,
+            maxLines = 2,
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier
                 .weight(1f, fill = false)
@@ -197,7 +197,7 @@ fun TidyGroupedNavigationRow(
                 style = MaterialTheme.typography.bodyLarge,
                 fontWeight = FontWeight.Medium,
                 color = TidyNavyDeep,
-                maxLines = 1,
+                maxLines = 2,
                 overflow = TextOverflow.Ellipsis
             )
             if (!subtitle.isNullOrBlank()) {
@@ -205,7 +205,7 @@ fun TidyGroupedNavigationRow(
                     text = subtitle,
                     style = MaterialTheme.typography.bodySmall,
                     color = TidyTextSecondary,
-                    maxLines = 1,
+                    maxLines = 2,
                     overflow = TextOverflow.Ellipsis
                 )
             }

@@ -10,6 +10,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
@@ -77,6 +78,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
@@ -614,6 +616,7 @@ internal fun RewardCategoryPill(label: String, selected: Boolean, onClick: () ->
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun RewardCatalogCard(
     reward: RewardItem,
@@ -631,6 +634,8 @@ internal fun RewardCatalogCard(
     val canAfford = hasMoney && hasPoints
     val shortfall = (reward.costPence - childBalancePence).coerceAtLeast(0L)
     val pointsShortfall = (requiredPoints - childPointsBalance).coerceAtLeast(0L)
+    val bankedMinutes = ScreenTimeBankEngine.resolveRewardBankMinutes(reward)
+    val isLargeFont = LocalDensity.current.fontScale >= 1.25f
 
     Surface(
         shape = RoundedCornerShape(TidyTokens.CardRadius),
@@ -641,66 +646,60 @@ internal fun RewardCatalogCard(
             .padding(horizontal = 16.dp)
             .testTag("reward_card_${reward.id}")
     ) {
-        Row(
+        BoxWithConstraints(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 20.dp, vertical = 18.dp),
-            verticalAlignment = Alignment.CenterVertically
+                .padding(horizontal = 16.dp, vertical = 16.dp)
         ) {
-            Box(
-                modifier = Modifier
-                    .size(48.dp)
-                    .clip(RoundedCornerShape(16.dp))
-                    .background(if (canAfford && !rewardsLockedByGrounded) TidyEmeraldContainer else StatusSkyContainer),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(
-                    imageVector = iconForRewardKey(reward.iconKey, reward.categoryEnum),
-                    contentDescription = reward.categoryEnum.displayName,
-                    tint = if (canAfford && !rewardsLockedByGrounded) TidyEmeraldOnContainer else StatusSkyText,
-                    modifier = Modifier.size(24.dp)
-                )
-            }
-            Spacer(modifier = Modifier.width(14.dp))
-            val bankedMinutes = ScreenTimeBankEngine.resolveRewardBankMinutes(reward)
-            Column(modifier = Modifier.weight(1f)) {
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    verticalAlignment = Alignment.CenterVertically
+            val stackPriceAndButton = maxWidth < 340.dp || isLargeFont
+            val leadingIcon: @Composable () -> Unit = {
+                Box(
+                    modifier = Modifier
+                        .size(48.dp)
+                        .clip(RoundedCornerShape(16.dp))
+                        .background(if (canAfford && !rewardsLockedByGrounded) TidyEmeraldContainer else StatusSkyContainer),
+                    contentAlignment = Alignment.Center
                 ) {
-                    StatusPill(reward.categoryEnum.displayName, TidyPillNeutral, TidyTextSecondary)
-                    if (bankedMinutes > 0L) {
-                        StatusPill(
-                            label = "+${ScreenTimeBankEngine.formatMinutesLabel(bankedMinutes)} banked",
-                            containerColor = StatusSkyContainer,
-                            contentColor = StatusSkyText
-                        )
-                    }
-                }
-                Spacer(modifier = Modifier.height(4.dp))
-                Text(reward.title, style = MaterialTheme.typography.titleMedium, color = TidyTextPrimary)
-                if (reward.description.isNotBlank()) {
-                    Text(reward.description, style = MaterialTheme.typography.bodySmall, color = TidyTextSecondary)
-                }
-                if (hasMoney && !hasPoints && !rewardsLockedByGrounded) {
-                    Spacer(modifier = Modifier.height(4.dp))
-                    Text(
-                        text = "Needs $requiredPoints pts (${childPointsBalance} pts available; bonus cash has no points)",
-                        style = MaterialTheme.typography.labelSmall.tabular(),
-                        color = StatusAmberText,
-                        modifier = Modifier.testTag("reward_points_short_hint_${reward.id}")
+                    Icon(
+                        imageVector = iconForRewardKey(reward.iconKey, reward.categoryEnum),
+                        contentDescription = reward.categoryEnum.displayName,
+                        tint = if (canAfford && !rewardsLockedByGrounded) TidyEmeraldOnContainer else StatusSkyText,
+                        modifier = Modifier.size(24.dp)
                     )
                 }
             }
-            Spacer(modifier = Modifier.width(10.dp))
-            Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text(
-                    text = formatCurrencyPence(reward.costPence, currencySymbol),
-                    style = MaterialTheme.typography.titleLarge.tabular(),
-                    fontWeight = FontWeight.Bold,
-                    color = TidyNavyDeep,
-                    maxLines = 1
-                )
+            val metaBlock: @Composable (Modifier) -> Unit = { metaMod ->
+                Column(modifier = metaMod) {
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        StatusPill(reward.categoryEnum.displayName, TidyPillNeutral, TidyTextSecondary)
+                        if (bankedMinutes > 0L) {
+                            StatusPill(
+                                label = "+${ScreenTimeBankEngine.formatMinutesLabel(bankedMinutes)} banked",
+                                containerColor = StatusSkyContainer,
+                                contentColor = StatusSkyText
+                            )
+                        }
+                    }
+                    Spacer(modifier = Modifier.height(4.dp))
+                    Text(reward.title, style = MaterialTheme.typography.titleMedium, color = TidyTextPrimary)
+                    if (reward.description.isNotBlank()) {
+                        Text(reward.description, style = MaterialTheme.typography.bodySmall, color = TidyTextSecondary)
+                    }
+                    if (hasMoney && !hasPoints && !rewardsLockedByGrounded) {
+                        Spacer(modifier = Modifier.height(4.dp))
+                        Text(
+                            text = "Needs $requiredPoints pts (${childPointsBalance} pts available; bonus cash has no points)",
+                            style = MaterialTheme.typography.labelSmall.tabular(),
+                            color = StatusAmberText,
+                            modifier = Modifier.testTag("reward_points_short_hint_${reward.id}")
+                        )
+                    }
+                }
+            }
+            val redeemButton: @Composable (Modifier) -> Unit = { btnMod ->
                 Button(
                     onClick = onRedeemClick,
                     enabled = canEdit && canAfford && !rewardsLockedByGrounded,
@@ -712,9 +711,9 @@ internal fun RewardCatalogCard(
                         disabledContentColor = TidyTextMuted
                     ),
                     contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
-                    modifier = Modifier
+                    modifier = btnMod
                         .minimumInteractiveComponentSize()
-                        .heightIn(min = 40.dp)
+                        .heightIn(min = 48.dp)
                         .testTag("redeem_reward_${reward.id}")
                 ) {
                     Text(
@@ -728,6 +727,57 @@ internal fun RewardCatalogCard(
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
+                }
+            }
+
+            if (stackPriceAndButton) {
+                Column(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.Top
+                    ) {
+                        leadingIcon()
+                        Spacer(modifier = Modifier.width(12.dp))
+                        metaBlock(Modifier.weight(1f))
+                    }
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = formatCurrencyPence(reward.costPence, currencySymbol),
+                            style = MaterialTheme.typography.titleLarge.tabular(),
+                            fontWeight = FontWeight.Bold,
+                            color = TidyNavyDeep,
+                            maxLines = 1
+                        )
+                        Spacer(modifier = Modifier.width(12.dp))
+                        redeemButton(Modifier)
+                    }
+                }
+            } else {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    leadingIcon()
+                    Spacer(modifier = Modifier.width(14.dp))
+                    metaBlock(Modifier.weight(1f))
+                    Spacer(modifier = Modifier.width(10.dp))
+                    Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text(
+                            text = formatCurrencyPence(reward.costPence, currencySymbol),
+                            style = MaterialTheme.typography.titleLarge.tabular(),
+                            fontWeight = FontWeight.Bold,
+                            color = TidyNavyDeep,
+                            maxLines = 1
+                        )
+                        redeemButton(Modifier)
+                    }
                 }
             }
         }
@@ -815,7 +865,7 @@ internal fun TransactionHistoryRow(tx: WalletTransaction, currencySymbol: String
                 text = tx.title,
                 style = MaterialTheme.typography.titleSmall,
                 color = TidyTextPrimary,
-                maxLines = 1,
+                maxLines = 2,
                 overflow = TextOverflow.Ellipsis
             )
             Text(
@@ -824,9 +874,9 @@ internal fun TransactionHistoryRow(tx: WalletTransaction, currencySymbol: String
                 } else {
                     "${tx.typeEnum.label} • ${formatShortTimestamp(tx.createdAtEpochMs)}"
                 },
-                style = MaterialTheme.typography.bodySmall,
+                style = MaterialTheme.typography.bodySmall.tabular(),
                 color = TidyTextSecondary,
-                maxLines = 1,
+                maxLines = 2,
                 overflow = TextOverflow.Ellipsis
             )
         }

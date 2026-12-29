@@ -1620,21 +1620,20 @@ fun ParentModeScreen(
                                         ) {
                                             data.pendingPerkProposals.forEachIndexed { idx, perk ->
                                                 if (idx > 0) TidyTabularDivider()
-                                                Row(
+                                                Column(
                                                     modifier = Modifier
                                                         .fillMaxWidth()
                                                         .padding(vertical = 10.dp)
                                                         .testTag("inbox_perk_row_${perk.id}"),
-                                                    verticalAlignment = Alignment.CenterVertically,
-                                                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                                    verticalArrangement = Arrangement.spacedBy(8.dp)
                                                 ) {
-                                                    Column(modifier = Modifier.weight(1f)) {
+                                                    Column(modifier = Modifier.fillMaxWidth()) {
                                                         Text(
                                                             text = perk.title,
                                                             style = MaterialTheme.typography.titleSmall,
                                                             fontWeight = FontWeight.Bold,
                                                             color = TidyTextPrimary,
-                                                            maxLines = 1,
+                                                            maxLines = 2,
                                                             overflow = TextOverflow.Ellipsis
                                                         )
                                                         Text(
@@ -1646,30 +1645,36 @@ fun ParentModeScreen(
                                                             overflow = TextOverflow.Ellipsis
                                                         )
                                                     }
-                                                    TextButton(
-                                                        onClick = {
-                                                            haptics.tick()
-                                                            onDismissPerkProposal(perk.id)
-                                                        },
-                                                        modifier = Modifier
-                                                            .heightIn(min = 48.dp)
-                                                            .testTag("dismiss_perk_proposal_${perk.id}")
+                                                    FlowRow(
+                                                        modifier = Modifier.fillMaxWidth(),
+                                                        horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
+                                                        verticalArrangement = Arrangement.spacedBy(6.dp)
                                                     ) {
-                                                        Text("Dismiss", color = TidyTextMuted)
-                                                    }
-                                                    Button(
-                                                        onClick = {
-                                                            haptics.tick()
-                                                            approvingPerkProposal = perk
-                                                        },
-                                                        colors = ButtonDefaults.buttonColors(containerColor = TidyEmerald, contentColor = Color.White),
-                                                        shape = RoundedCornerShape(12.dp),
-                                                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
-                                                        modifier = Modifier
-                                                            .heightIn(min = 48.dp)
-                                                            .testTag("approve_perk_proposal_${perk.id}")
-                                                    ) {
-                                                        Text("Approve")
+                                                        TextButton(
+                                                            onClick = {
+                                                                haptics.tick()
+                                                                onDismissPerkProposal(perk.id)
+                                                            },
+                                                            modifier = Modifier
+                                                                .heightIn(min = 48.dp)
+                                                                .testTag("dismiss_perk_proposal_${perk.id}")
+                                                        ) {
+                                                            Text("Dismiss", color = TidyTextMuted)
+                                                        }
+                                                        Button(
+                                                            onClick = {
+                                                                haptics.tick()
+                                                                approvingPerkProposal = perk
+                                                            },
+                                                            colors = ButtonDefaults.buttonColors(containerColor = TidyEmerald, contentColor = Color.White),
+                                                            shape = RoundedCornerShape(12.dp),
+                                                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+                                                            modifier = Modifier
+                                                                .heightIn(min = 48.dp)
+                                                                .testTag("approve_perk_proposal_${perk.id}")
+                                                        ) {
+                                                            Text("Approve")
+                                                        }
                                                     }
                                                 }
                                             }
@@ -1740,7 +1745,11 @@ fun ParentModeScreen(
                                             Text("Appeal: \"${issue.appealNote}\"", style = MaterialTheme.typography.bodySmall, color = TidyPrimaryText)
                                         }
                                         Spacer(modifier = Modifier.height(12.dp))
-                                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        FlowRow(
+                                            modifier = Modifier.fillMaxWidth(),
+                                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                                        ) {
                                             Button(
                                                 onClick = {
                                                     haptics.confirm()
@@ -1748,7 +1757,7 @@ fun ParentModeScreen(
                                                 },
                                                 colors = ButtonDefaults.buttonColors(containerColor = TidyEmerald, contentColor = Color.White),
                                                 shape = RoundedCornerShape(12.dp),
-                                                modifier = Modifier.weight(1f).heightIn(min = 48.dp)
+                                                modifier = Modifier.heightIn(min = 48.dp)
                                             ) {
                                                 Text(
                                                     if (issue.deductionPence > 0) "Restore ${formatCurrencyPence(issue.deductionPence, currency)}" else "Uphold",
@@ -1763,7 +1772,7 @@ fun ParentModeScreen(
                                                     onResolveIssueAppeal(issue, child, false)
                                                 },
                                                 shape = RoundedCornerShape(12.dp),
-                                                modifier = Modifier.weight(0.85f).heightIn(min = 48.dp)
+                                                modifier = Modifier.heightIn(min = 48.dp)
                                             ) {
                                                 Text(
                                                     "Keep Penalty",
@@ -2559,7 +2568,11 @@ fun ParentModeScreen(
                                     }
                                     if (chore.isInCooldown()) {
                                         Spacer(modifier = Modifier.height(8.dp))
-                                        OutlinedButton(onClick = { onUnlockChoreCooldown(chore.id) }, shape = RoundedCornerShape(12.dp)) {
+                                        OutlinedButton(
+                                            onClick = { onUnlockChoreCooldown(chore.id) },
+                                            shape = RoundedCornerShape(12.dp),
+                                            modifier = Modifier.heightIn(min = 48.dp)
+                                        ) {
                                             Icon(Icons.Rounded.LockOpen, contentDescription = null, modifier = Modifier.size(16.dp))
                                             Spacer(modifier = Modifier.width(6.dp))
                                             Text("Unlock Cooldown (${chore.cooldownRemainingText()})")
@@ -2577,8 +2590,12 @@ fun ParentModeScreen(
                                     horizontalArrangement = Arrangement.SpaceBetween,
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
-                                    TidySectionHeader("${com.example.TidyTerms.TERM_DAILY_STANDARDS} (${data.standards.size})")
+                                    TidySectionHeader(
+                                        title = "${com.example.TidyTerms.TERM_DAILY_STANDARDS} (${data.standards.size})",
+                                        modifier = Modifier.weight(1f)
+                                    )
                                     if (data.children.size >= 2) {
+                                        Spacer(modifier = Modifier.width(8.dp))
                                         OutlinedButton(
                                             onClick = { haptics.tick(); showCopyRoutineDialog = true },
                                             shape = RoundedCornerShape(12.dp),
@@ -2915,7 +2932,7 @@ fun ParentModeScreen(
                                         .fillMaxWidth()
                                         .widthIn(max = 620.dp)
                                 ) {
-                                    val stackStickyActions = maxWidth < 260.dp || isExtraLargeFont
+                                    val stackStickyActions = maxWidth < 340.dp || isLargeFont
                                     if (stackStickyActions) {
                                         Column(
                                             modifier = Modifier.fillMaxWidth(),
@@ -2979,7 +2996,7 @@ fun ParentModeScreen(
                                             ) {
                                                 Icon(Icons.Rounded.Add, contentDescription = null, modifier = Modifier.size(18.dp))
                                                 Spacer(modifier = Modifier.width(6.dp))
-                                                Text("New Chore", fontWeight = FontWeight.SemiBold, maxLines = 1)
+                                                Text("New Chore", fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                             }
                                             Button(
                                                 onClick = { showCreateStandard = true },
@@ -2997,7 +3014,7 @@ fun ParentModeScreen(
                                             ) {
                                                 Icon(Icons.Rounded.Add, contentDescription = null, tint = TidyPrimaryText, modifier = Modifier.size(18.dp))
                                                 Spacer(modifier = Modifier.width(6.dp))
-                                                Text("New Standard", color = TidyPrimaryText, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                                                Text("New Standard", color = TidyPrimaryText, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                             }
                                         }
                                     }

@@ -15,6 +15,7 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -78,6 +79,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.heading
@@ -705,142 +707,195 @@ private fun ChoreJobCard(
             .tidyPressScale(cardInteraction)
             .testTag("chore_card_${chore.id}")
     ) {
-        Column(modifier = Modifier.padding(TidyTokens.CardPadding)) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.Top
+        val infoBlock: @Composable (Modifier) -> Unit = { infoMod ->
+            Column(
+                modifier = infoMod
+                    .clickable(
+                        interactionSource = cardInteraction,
+                        indication = LocalIndication.current
+                    ) { expanded = !expanded }
             ) {
-                Column(
-                    modifier = Modifier
-                        .weight(1f)
-                        .clickable(
-                            interactionSource = cardInteraction,
-                            indication = LocalIndication.current
-                        ) { expanded = !expanded }
-                ) {
-                    Text(chore.title, style = MaterialTheme.typography.titleMedium, color = TidyTextPrimary)
-                    if (chore.description.isNotBlank()) {
-                        Spacer(modifier = Modifier.height(4.dp))
-                        Text(chore.description, style = MaterialTheme.typography.bodySmall, color = TidyTextSecondary)
-                    }
-                    Spacer(modifier = Modifier.height(8.dp))
+                Text(chore.title, style = MaterialTheme.typography.titleMedium, color = TidyTextPrimary)
+                if (chore.description.isNotBlank()) {
+                    Spacer(modifier = Modifier.height(4.dp))
+                    Text(chore.description, style = MaterialTheme.typography.bodySmall, color = TidyTextSecondary)
+                }
+                Spacer(modifier = Modifier.height(8.dp))
 
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                    itemVerticalAlignment = Alignment.CenterVertically
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(Icons.Rounded.AccessTime, contentDescription = null, tint = TidyTextMuted, modifier = Modifier.size(14.dp))
+                        Spacer(modifier = Modifier.width(4.dp))
+                        Text(
+                            text = "${chore.durationMins} mins" + if (chore.capLabel.isNotBlank()) " • ${chore.capLabel}" else "",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = TidyTextSecondary
+                        )
+                    }
+                    if (ageUi.showEfficiencyRateChip && chore.rewardPence > 0L && chore.durationMins > 0L) {
+                        val hourlyPence = ((chore.rewardPence.toDouble() / chore.durationMins.toDouble()) * 60.0).toLong()
+                        StatusPill(
+                            label = "~${formatCurrencyPence(hourlyPence, currencySymbol)}/hr",
+                            containerColor = StatusPurpleContainer,
+                            contentColor = StatusPurpleText,
+                            modifier = Modifier.testTag("chore_rate_chip_${chore.id}")
+                        )
+                    }
+                }
+                if (chore.requiresPhotoProof || chore.isAuditFailed || chore.rejectedReason.isNotBlank()) {
+                    Spacer(modifier = Modifier.height(6.dp))
                     FlowRow(
                         horizontalArrangement = Arrangement.spacedBy(6.dp),
-                        verticalArrangement = Arrangement.spacedBy(6.dp),
-                        itemVerticalAlignment = Alignment.CenterVertically
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Icon(Icons.Rounded.AccessTime, contentDescription = null, tint = TidyTextMuted, modifier = Modifier.size(14.dp))
-                            Spacer(modifier = Modifier.width(4.dp))
-                            Text(
-                                text = "${chore.durationMins} mins" + if (chore.capLabel.isNotBlank()) " • ${chore.capLabel}" else "",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = TidyTextSecondary
-                            )
+                        if (chore.requiresPhotoProof) {
+                            com.example.ui.components.PhotoRequiredPill()
                         }
-                        if (ageUi.showEfficiencyRateChip && chore.rewardPence > 0L && chore.durationMins > 0L) {
-                            val hourlyPence = ((chore.rewardPence.toDouble() / chore.durationMins.toDouble()) * 60.0).toLong()
+                        if (chore.rejectedReason.isNotBlank() && !chore.isAuditFailed) {
                             StatusPill(
-                                label = "~${formatCurrencyPence(hourlyPence, currencySymbol)}/hr",
-                                containerColor = StatusPurpleContainer,
-                                contentColor = StatusPurpleText,
-                                modifier = Modifier.testTag("chore_rate_chip_${chore.id}")
+                                label = "Needs Fix",
+                                containerColor = StatusAmberContainer,
+                                contentColor = StatusAmberText,
+                                modifier = Modifier.testTag("chore_needs_fix_pill_${chore.id}")
                             )
                         }
-                    }
-                    if (chore.requiresPhotoProof || chore.isAuditFailed || chore.rejectedReason.isNotBlank()) {
-                        Spacer(modifier = Modifier.height(6.dp))
-                        FlowRow(
-                            horizontalArrangement = Arrangement.spacedBy(6.dp),
-                            verticalArrangement = Arrangement.spacedBy(6.dp)
-                        ) {
-                            if (chore.requiresPhotoProof) {
-                                com.example.ui.components.PhotoRequiredPill()
-                            }
-                            if (chore.rejectedReason.isNotBlank() && !chore.isAuditFailed) {
-                                StatusPill(
-                                    label = "Needs Fix",
-                                    containerColor = StatusAmberContainer,
-                                    contentColor = StatusAmberText,
-                                    modifier = Modifier.testTag("chore_needs_fix_pill_${chore.id}")
-                                )
-                            }
-                            if (chore.isAuditFailed) {
-                                StatusPill(
-                                    label = "Voided",
-                                    containerColor = StatusCoralContainer,
-                                    contentColor = StatusCoralText,
-                                    modifier = Modifier.testTag("chore_voided_pill_${chore.id}")
-                                )
-                                com.example.ui.components.AuditFailedPill(
-                                    onClick = onInspectAudit,
-                                    testTag = "chore_audit_failed_pill_${chore.id}"
-                                )
-                            }
-                        }
-                    }
-
-                    val nextRotationName = remember(chore.rotationChildIds, chore.rotationCursor, allChildren) {
-                        chore.nextRotationChildId()?.let { nextId ->
-                            allChildren.firstOrNull { it.id == nextId }?.name
-                        }
-                    }
-
-                    if (chore.dueDateEpochMs > 0L || assignedName != null || (chore.isRotating && nextRotationName != null)) {
-                        Spacer(modifier = Modifier.height(6.dp))
-                        Row(
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            if (chore.dueDateEpochMs > 0L) {
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Icon(Icons.Rounded.CalendarMonth, contentDescription = null, tint = TidyPrimaryText, modifier = Modifier.size(13.dp))
-                                    Spacer(modifier = Modifier.width(3.dp))
-                                    Text(formatDueDate(chore.dueDateEpochMs), style = MaterialTheme.typography.labelSmall, color = TidyPrimaryText)
-                                }
-                            }
-                            if (chore.isRotating && nextRotationName != null) {
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    modifier = Modifier.testTag("chore_rotation_pill_${chore.id}")
-                                ) {
-                                    Icon(Icons.Rounded.Sync, contentDescription = null, tint = StatusPurpleText, modifier = Modifier.size(13.dp))
-                                    Spacer(modifier = Modifier.width(3.dp))
-                                    val turnLabel = if (chore.assignedChildId == activeChild.id) {
-                                        "Your turn · Next: $nextRotationName"
-                                    } else {
-                                        "${assignedName ?: "Turn"} → $nextRotationName"
-                                    }
-                                    Text(
-                                        text = turnLabel,
-                                        style = MaterialTheme.typography.labelSmall,
-                                        fontWeight = FontWeight.SemiBold,
-                                        color = StatusPurpleText
-                                    )
-                                }
-                            } else if (assignedName != null) {
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Icon(Icons.Rounded.Person, contentDescription = null, tint = StatusPurpleText, modifier = Modifier.size(13.dp))
-                                    Spacer(modifier = Modifier.width(3.dp))
-                                    Text(assignedName, style = MaterialTheme.typography.labelSmall, color = StatusPurpleText)
-                                }
-                            }
+                        if (chore.isAuditFailed) {
+                            StatusPill(
+                                label = "Voided",
+                                containerColor = StatusCoralContainer,
+                                contentColor = StatusCoralText,
+                                modifier = Modifier.testTag("chore_voided_pill_${chore.id}")
+                            )
+                            com.example.ui.components.AuditFailedPill(
+                                onClick = onInspectAudit,
+                                testTag = "chore_audit_failed_pill_${chore.id}"
+                            )
                         }
                     }
                 }
 
-                Spacer(modifier = Modifier.width(12.dp))
+                val nextRotationName = remember(chore.rotationChildIds, chore.rotationCursor, allChildren) {
+                    chore.nextRotationChildId()?.let { nextId ->
+                        allChildren.firstOrNull { it.id == nextId }?.name
+                    }
+                }
 
-                Column(
-                    horizontalAlignment = Alignment.End,
-                    verticalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
+                if (chore.dueDateEpochMs > 0L || assignedName != null || (chore.isRotating && nextRotationName != null)) {
+                    Spacer(modifier = Modifier.height(6.dp))
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        if (chore.dueDateEpochMs > 0L) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Icon(Icons.Rounded.CalendarMonth, contentDescription = null, tint = TidyPrimaryText, modifier = Modifier.size(13.dp))
+                                Spacer(modifier = Modifier.width(3.dp))
+                                Text(formatDueDate(chore.dueDateEpochMs), style = MaterialTheme.typography.labelSmall, color = TidyPrimaryText)
+                            }
+                        }
+                        if (chore.isRotating && nextRotationName != null) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                modifier = Modifier.testTag("chore_rotation_pill_${chore.id}")
+                            ) {
+                                Icon(Icons.Rounded.Sync, contentDescription = null, tint = StatusPurpleText, modifier = Modifier.size(13.dp))
+                                Spacer(modifier = Modifier.width(3.dp))
+                                val turnLabel = if (chore.assignedChildId == activeChild.id) {
+                                    "Your turn · Next: $nextRotationName"
+                                } else {
+                                    "${assignedName ?: "Turn"} → $nextRotationName"
+                                }
+                                Text(
+                                    text = turnLabel,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = StatusPurpleText
+                                )
+                            }
+                        } else if (assignedName != null) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Icon(Icons.Rounded.Person, contentDescription = null, tint = StatusPurpleText, modifier = Modifier.size(13.dp))
+                                Spacer(modifier = Modifier.width(3.dp))
+                                Text(assignedName, style = MaterialTheme.typography.labelSmall, color = StatusPurpleText)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        val actionBlock: @Composable (Boolean) -> Unit = { stacked ->
+            val alignEnd = if (stacked) Alignment.Start else Alignment.End
+            val contentCol: @Composable () -> Unit = {
+                if (stacked) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Text(valueText, style = MaterialTheme.typography.titleLarge.tabular(), fontWeight = FontWeight.ExtraBold, color = TidyNavyDeep)
+                            if (chore.rewardTypeEnum == ChoreRewardType.BOTH && chore.rewardPoints > 0L) {
+                                Text("+${chore.rewardPoints} pts", style = MaterialTheme.typography.labelSmall.tabular(), color = StatusPurpleText)
+                            }
+                        }
+                        if (inCooldown) {
+                            StatusPill(
+                                label = "Locked ${chore.cooldownRemainingText()}",
+                                containerColor = StatusAmberContainer,
+                                contentColor = StatusAmberText
+                            )
+                        } else {
+                            when (chore.statusEnum) {
+                                ChoreStatus.AVAILABLE -> StatusPill("Available", TidyEmeraldContainer, TidyEmeraldOnContainer)
+                                ChoreStatus.CLAIMED, ChoreStatus.IN_PROGRESS -> StatusPill("In Progress", StatusSkyContainer, StatusSkyText)
+                                ChoreStatus.PROPOSED -> StatusPill("Pending Review", StatusPurpleContainer, StatusPurpleText)
+                                ChoreStatus.AWAITING_APPROVAL -> StatusPill("Awaiting Approval", StatusAmberContainer, StatusAmberText)
+                                ChoreStatus.APPROVED -> StatusPill("Approved", TidyEmeraldContainer, TidyEmeraldOnContainer)
+                            }
+                        }
+                    }
+                    if (!inCooldown) {
+                        when (chore.statusEnum) {
+                            ChoreStatus.AVAILABLE -> Button(
+                                onClick = onRequestClaim,
+                                enabled = canEdit,
+                                shape = CircleShape,
+                                colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary, contentColor = MaterialTheme.colorScheme.onPrimary),
+                                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .minimumInteractiveComponentSize()
+                                    .testTag("claim_chore_${chore.id}")
+                            ) {
+                                Text(ageUi.claimJobLabel, style = MaterialTheme.typography.labelLarge)
+                            }
+                            ChoreStatus.CLAIMED, ChoreStatus.IN_PROGRESS -> if (isMine && canEdit) {
+                                Button(
+                                    onClick = onSubmitForApproval,
+                                    shape = CircleShape,
+                                    colors = ButtonDefaults.buttonColors(containerColor = TidyEmerald, contentColor = Color.White),
+                                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .minimumInteractiveComponentSize()
+                                        .testTag("submit_chore_${chore.id}")
+                                ) {
+                                    Text(ageUi.markJobDoneLabel, style = MaterialTheme.typography.labelLarge)
+                                }
+                            }
+                            else -> Unit
+                        }
+                    }
+                } else {
                     Text(valueText, style = MaterialTheme.typography.titleLarge.tabular(), fontWeight = FontWeight.ExtraBold, color = TidyNavyDeep)
                     if (chore.rewardTypeEnum == ChoreRewardType.BOTH && chore.rewardPoints > 0L) {
                         Text("+${chore.rewardPoints} pts", style = MaterialTheme.typography.labelSmall.tabular(), color = StatusPurpleText)
                     }
-
                     if (inCooldown) {
                         StatusPill(
                             label = "Locked ${chore.cooldownRemainingText()}",
@@ -880,16 +935,42 @@ private fun ChoreJobCard(
                                     }
                                 }
                             }
-                            ChoreStatus.PROPOSED -> {
-                                StatusPill("Pending Review", StatusPurpleContainer, StatusPurpleText)
-                            }
-                            ChoreStatus.AWAITING_APPROVAL -> {
-                                StatusPill("Awaiting Approval", StatusAmberContainer, StatusAmberText)
-                            }
-                            ChoreStatus.APPROVED -> {
-                                StatusPill("Approved", TidyEmeraldContainer, TidyEmeraldOnContainer)
-                            }
+                            ChoreStatus.PROPOSED -> StatusPill("Pending Review", StatusPurpleContainer, StatusPurpleText)
+                            ChoreStatus.AWAITING_APPROVAL -> StatusPill("Awaiting Approval", StatusAmberContainer, StatusAmberText)
+                            ChoreStatus.APPROVED -> StatusPill("Approved", TidyEmeraldContainer, TidyEmeraldOnContainer)
                         }
+                    }
+                }
+            }
+            Column(
+                horizontalAlignment = alignEnd,
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = if (stacked) Modifier.fillMaxWidth() else Modifier
+            ) {
+                contentCol()
+            }
+        }
+
+        Column(modifier = Modifier.padding(TidyTokens.CardPadding)) {
+            val isLargeFont = LocalDensity.current.fontScale >= 1.25f
+            BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+                val stackCardHeader = maxWidth < 340.dp || isLargeFont
+                if (stackCardHeader) {
+                    Column(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        infoBlock(Modifier.fillMaxWidth())
+                        actionBlock(true)
+                    }
+                } else {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.Top
+                    ) {
+                        infoBlock(Modifier.weight(1f))
+                        Spacer(modifier = Modifier.width(12.dp))
+                        actionBlock(false)
                     }
                 }
             }
@@ -928,12 +1009,12 @@ private fun ChoreJobCard(
 
             // Expand / Collapse Checklist & Before/After Photos Row
             if (chore.steps.isNotEmpty() || (isMine && (chore.statusEnum == ChoreStatus.CLAIMED || chore.statusEnum == ChoreStatus.IN_PROGRESS))) {
-                Row(
+                FlowRow(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(top = 6.dp),
                     horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
+                    verticalArrangement = Arrangement.spacedBy(2.dp)
                 ) {
                     TextButton(onClick = { expanded = !expanded }) {
                         Text(

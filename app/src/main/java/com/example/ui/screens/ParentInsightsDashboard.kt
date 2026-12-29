@@ -192,14 +192,14 @@ fun ParentInsightsDashboardSection(
             }
         }
 
-        // 2) Responsive 2x2 (or 1-column on ultra-narrow / extra-large accessibility font) Household KPI Grid
-        val isExtraLargeFont = LocalDensity.current.fontScale >= 1.5f
+        // 2) Responsive 2x2 (or 1-column on narrow / 1.25x+ accessibility font) Household KPI Grid
+        val isLargeFontScale = LocalDensity.current.fontScale >= 1.25f
         BoxWithConstraints(
             modifier = Modifier
                 .fillMaxWidth()
                 .testTag("insights_kpi_grid")
         ) {
-            val stackKpiCards = maxWidth < 300.dp || isExtraLargeFont
+            val stackKpiCards = maxWidth < 340.dp || isLargeFontScale
             val weeklyEarnedSubtitle = if (snapshot.totalWeeklyCapPence > 0L) {
                 "of ${formatCurrencyPence(snapshot.totalWeeklyCapPence, sym)} cap"
             } else {
@@ -785,32 +785,34 @@ private fun ChildWeeklyReportCard(
                     size = 42.dp,
                     childId = row.child.id
                 )
-                Column(modifier = Modifier.weight(1f)) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
-                    ) {
-                        Text(
-                            text = row.child.name,
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.Bold,
-                            color = TidyNavyDeep,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.weight(1f, fill = false)
-                        )
-                        StatusPill(
-                            label = row.child.ageModeEnum.shortLabel,
-                            containerColor = StatusSkyContainer,
-                            contentColor = StatusSkyText
-                        )
-                    }
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    Text(
+                        text = row.child.name,
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = TidyNavyDeep,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis
+                    )
                     Text(
                         text = "${formatCurrencyPence(row.weeklyEarnedPence, currencySymbol)} earned this week",
                         style = MaterialTheme.typography.bodySmall.tabular(),
                         color = TidyTextSecondary
                     )
                 }
+            }
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                StatusPill(
+                    label = row.child.ageModeEnum.shortLabel,
+                    containerColor = StatusSkyContainer,
+                    contentColor = StatusSkyText
+                )
                 StatusPill(
                     label = row.statusLabel,
                     containerColor = if (row.isUnlocked) TidyEmeraldContainer else StatusAmberContainer,

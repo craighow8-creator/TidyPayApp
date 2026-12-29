@@ -543,15 +543,11 @@ internal fun HouseholdSettingsSheet(
                                 )
                                 AnimatedVisibility(visible = presetsExpanded) {
                                     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                                        Row(
-                                            modifier = Modifier.fillMaxWidth(),
-                                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                                        ) {
+                                        val bonusPenaltyContent: @Composable (Modifier) -> Unit = { m ->
                                             Surface(
                                                 shape = RoundedCornerShape(12.dp),
                                                 color = if (newPresetPositive) TidyEmerald else TidySurfaceSubtle,
-                                                modifier = Modifier
-                                                    .weight(1f)
+                                                modifier = m
                                                     .minimumInteractiveComponentSize()
                                                     .clip(RoundedCornerShape(12.dp))
                                                     .clickable { newPresetPositive = true }
@@ -576,11 +572,12 @@ internal fun HouseholdSettingsSheet(
                                                     )
                                                 }
                                             }
+                                        }
+                                        val penaltyToggleContent: @Composable (Modifier) -> Unit = { m ->
                                             Surface(
                                                 shape = RoundedCornerShape(12.dp),
                                                 color = if (!newPresetPositive) MaterialTheme.colorScheme.error else TidySurfaceSubtle,
-                                                modifier = Modifier
-                                                    .weight(1f)
+                                                modifier = m
                                                     .minimumInteractiveComponentSize()
                                                     .clip(RoundedCornerShape(12.dp))
                                                     .clickable { newPresetPositive = false }
@@ -604,6 +601,20 @@ internal fun HouseholdSettingsSheet(
                                                         overflow = TextOverflow.Ellipsis
                                                     )
                                                 }
+                                            }
+                                        }
+                                        if (isLargeFont) {
+                                            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                                bonusPenaltyContent(Modifier.fillMaxWidth())
+                                                penaltyToggleContent(Modifier.fillMaxWidth())
+                                            }
+                                        } else {
+                                            Row(
+                                                modifier = Modifier.fillMaxWidth(),
+                                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                            ) {
+                                                bonusPenaltyContent(Modifier.weight(1f))
+                                                penaltyToggleContent(Modifier.weight(1f))
                                             }
                                         }
                                         if (isLargeFont) {
@@ -1068,47 +1079,93 @@ internal fun HouseholdSettingsSheet(
                                         )
                                     }
                                 }
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.spacedBy(10.dp)
-                                ) {
-                                    Button(
-                                        onClick = {
-                                            onDismiss()
-                                            onReplayHomeTour()
-                                        },
-                                        shape = RoundedCornerShape(12.dp),
-                                        colors = ButtonDefaults.buttonColors(
-                                            containerColor = TidySurfaceSubtle,
-                                            contentColor = TidyPrimaryText
-                                        ),
-                                        elevation = ButtonDefaults.buttonElevation(defaultElevation = 0.dp, pressedElevation = 0.dp),
-                                        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
-                                        modifier = Modifier
-                                            .weight(1f)
-                                            .heightIn(min = 48.dp)
-                                            .testTag("settings_replay_home_tour_button")
+                                if (isLargeFont) {
+                                    Column(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        verticalArrangement = Arrangement.spacedBy(8.dp)
                                     ) {
-                                        Text("Home Tour", fontWeight = FontWeight.SemiBold)
+                                        Button(
+                                            onClick = {
+                                                onDismiss()
+                                                onReplayHomeTour()
+                                            },
+                                            shape = RoundedCornerShape(12.dp),
+                                            colors = ButtonDefaults.buttonColors(
+                                                containerColor = TidySurfaceSubtle,
+                                                contentColor = TidyPrimaryText
+                                            ),
+                                            elevation = ButtonDefaults.buttonElevation(defaultElevation = 0.dp, pressedElevation = 0.dp),
+                                            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .heightIn(min = 48.dp)
+                                                .testTag("settings_replay_home_tour_button")
+                                        ) {
+                                            Text("Home Tour", fontWeight = FontWeight.SemiBold)
+                                        }
+                                        Button(
+                                            onClick = {
+                                                onDismiss()
+                                                onReplayAdminTour()
+                                            },
+                                            shape = RoundedCornerShape(12.dp),
+                                            colors = ButtonDefaults.buttonColors(
+                                                containerColor = TidySurfaceSubtle,
+                                                contentColor = TidyPrimaryText
+                                            ),
+                                            elevation = ButtonDefaults.buttonElevation(defaultElevation = 0.dp, pressedElevation = 0.dp),
+                                            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .heightIn(min = 48.dp)
+                                                .testTag("settings_replay_admin_tour_button")
+                                        ) {
+                                            Text("Admin HQ Tour", fontWeight = FontWeight.SemiBold)
+                                        }
                                     }
-                                    Button(
-                                        onClick = {
-                                            onDismiss()
-                                            onReplayAdminTour()
-                                        },
-                                        shape = RoundedCornerShape(12.dp),
-                                        colors = ButtonDefaults.buttonColors(
-                                            containerColor = TidySurfaceSubtle,
-                                            contentColor = TidyPrimaryText
-                                        ),
-                                        elevation = ButtonDefaults.buttonElevation(defaultElevation = 0.dp, pressedElevation = 0.dp),
-                                        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
-                                        modifier = Modifier
-                                            .weight(1f)
-                                            .heightIn(min = 48.dp)
-                                            .testTag("settings_replay_admin_tour_button")
+                                } else {
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.spacedBy(10.dp)
                                     ) {
-                                        Text("Admin HQ Tour", fontWeight = FontWeight.SemiBold)
+                                        Button(
+                                            onClick = {
+                                                onDismiss()
+                                                onReplayHomeTour()
+                                            },
+                                            shape = RoundedCornerShape(12.dp),
+                                            colors = ButtonDefaults.buttonColors(
+                                                containerColor = TidySurfaceSubtle,
+                                                contentColor = TidyPrimaryText
+                                            ),
+                                            elevation = ButtonDefaults.buttonElevation(defaultElevation = 0.dp, pressedElevation = 0.dp),
+                                            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
+                                            modifier = Modifier
+                                                .weight(1f)
+                                                .heightIn(min = 48.dp)
+                                                .testTag("settings_replay_home_tour_button")
+                                        ) {
+                                            Text("Home Tour", fontWeight = FontWeight.SemiBold)
+                                        }
+                                        Button(
+                                            onClick = {
+                                                onDismiss()
+                                                onReplayAdminTour()
+                                            },
+                                            shape = RoundedCornerShape(12.dp),
+                                            colors = ButtonDefaults.buttonColors(
+                                                containerColor = TidySurfaceSubtle,
+                                                contentColor = TidyPrimaryText
+                                            ),
+                                            elevation = ButtonDefaults.buttonElevation(defaultElevation = 0.dp, pressedElevation = 0.dp),
+                                            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
+                                            modifier = Modifier
+                                                .weight(1f)
+                                                .heightIn(min = 48.dp)
+                                                .testTag("settings_replay_admin_tour_button")
+                                        ) {
+                                            Text("Admin HQ Tour", fontWeight = FontWeight.SemiBold)
+                                        }
                                     }
                                 }
                             }

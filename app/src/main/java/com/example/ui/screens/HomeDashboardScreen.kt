@@ -19,6 +19,7 @@ import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -534,40 +535,19 @@ fun HomeDashboardScreen(
                             }
                         }
 
-                        if (isLargeFont) {
-                            Column(
-                                modifier = Modifier.fillMaxWidth(),
-                                verticalArrangement = Arrangement.spacedBy(10.dp)
-                            ) {
-                                AnimatedBalanceText(
-                                    amountPence = activeChild.balancePence,
-                                    currencySymbol = currency,
-                                    style = MaterialTheme.typography.displayLarge,
-                                    color = TidyNavyDeep
-                                )
-                                Text(
-                                    text = subtitleLine,
-                                    style = MaterialTheme.typography.bodySmall.tabular(),
-                                    color = if (heroPendingPence > 0L) FinancialPendingText else TidyTextSecondary,
-                                    maxLines = 2,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                                savedMiniTile(Modifier.fillMaxWidth())
-                            }
-                        } else {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Column(modifier = Modifier.weight(1f)) {
+                        BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+                            val stackBalanceAndSaved = maxWidth < 340.dp || isLargeFont || LocalDensity.current.fontScale >= 1.25f
+                            if (stackBalanceAndSaved) {
+                                Column(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                                ) {
                                     AnimatedBalanceText(
                                         amountPence = activeChild.balancePence,
                                         currencySymbol = currency,
                                         style = MaterialTheme.typography.displayLarge,
                                         color = TidyNavyDeep
                                     )
-                                    Spacer(modifier = Modifier.height(2.dp))
                                     Text(
                                         text = subtitleLine,
                                         style = MaterialTheme.typography.bodySmall.tabular(),
@@ -575,11 +555,35 @@ fun HomeDashboardScreen(
                                         maxLines = 2,
                                         overflow = TextOverflow.Ellipsis
                                     )
+                                    savedMiniTile(Modifier.fillMaxWidth())
                                 }
+                            } else {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        AnimatedBalanceText(
+                                            amountPence = activeChild.balancePence,
+                                            currencySymbol = currency,
+                                            style = MaterialTheme.typography.displayLarge,
+                                            color = TidyNavyDeep
+                                        )
+                                        Spacer(modifier = Modifier.height(2.dp))
+                                        Text(
+                                            text = subtitleLine,
+                                            style = MaterialTheme.typography.bodySmall.tabular(),
+                                            color = if (heroPendingPence > 0L) FinancialPendingText else TidyTextSecondary,
+                                            maxLines = 2,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                    }
 
-                                Spacer(modifier = Modifier.width(12.dp))
+                                    Spacer(modifier = Modifier.width(12.dp))
 
-                                savedMiniTile(Modifier)
+                                    savedMiniTile(Modifier)
+                                }
                             }
                         }
 

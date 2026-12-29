@@ -732,6 +732,8 @@ private fun TidyPayApp(
                                                     text = tab.label,
                                                     style = MaterialTheme.typography.labelMedium,
                                                     fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+                                                    maxLines = 1,
+                                                    overflow = TextOverflow.Ellipsis,
                                                     textAlign = androidx.compose.ui.text.style.TextAlign.Center
                                                 )
                                             },
@@ -781,7 +783,9 @@ private fun TidyPayApp(
                                         Text(
                                             text = tab.label,
                                             style = MaterialTheme.typography.labelSmall,
-                                            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium
+                                            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
                                         )
                                     },
                                     colors = NavigationRailItemDefaults.colors(

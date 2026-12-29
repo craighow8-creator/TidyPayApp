@@ -875,9 +875,10 @@ fun SavingsVaultScreen(
                                 }
                             }
                             Spacer(modifier = Modifier.height(8.dp))
-                            Row(
+                            FlowRow(
                                 modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween
+                                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                verticalArrangement = Arrangement.spacedBy(6.dp)
                             ) {
                                 Text(
                                     text = "Standards ${(stdEarn * 100 / totalEarnBreakdown)}%",
