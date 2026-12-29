@@ -55,6 +55,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusDirection
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.heading
@@ -403,7 +404,7 @@ fun SharedFamilyGoalSettingsCard(
                         onCelebrateAndReset(true)
                         showResetConfirm = false
                     },
-                    colors = ButtonDefaults.buttonColors(containerColor = TidyEmerald),
+                    colors = ButtonDefaults.buttonColors(containerColor = TidyEmerald, contentColor = Color.White),
                     modifier = Modifier.heightIn(min = 48.dp)
                 ) { Text("Reset & Start Again") }
             },

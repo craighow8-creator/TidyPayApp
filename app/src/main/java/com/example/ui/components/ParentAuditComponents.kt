@@ -278,7 +278,9 @@ fun ParentAuditLogDialog(
     val afterFile = remember(afterKey, proofVersion) {
         if (afterKey.isBlank()) null else proofStore.getProofFileIfExists(afterKey)
     }
-    val canSubmit = beforeFile != null && afterFile != null && beforeCapturedAtMs > 0L && afterCapturedAtMs > 0L
+    val canSubmit = (beforeFile != null && beforeCapturedAtMs > 0L) ||
+        (afterFile != null && afterCapturedAtMs > 0L)
+    val isLargeFont = androidx.compose.ui.platform.LocalDensity.current.fontScale >= 1.25f
 
     TidySheetDialog(
         onDismissRequest = onDismiss,
@@ -289,7 +291,7 @@ fun ParentAuditLogDialog(
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 Text(
-                    text = "Log timestamped Before and After photos for \"$itemTitle\" ($childName). Voiding removes streak credit and blocks today's unlock until you override it.",
+                    text = "Capture at least one live timestamped photo (second photo optional) for \"$itemTitle\" ($childName). Voiding removes streak credit and blocks today's unlock until you override it.",
                     style = MaterialTheme.typography.bodySmall,
                     color = TidyTextSecondary
                 )
@@ -300,12 +302,9 @@ fun ParentAuditLogDialog(
                     color = StatusAmberText
                 )
 
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
+                val beforeCard: @Composable (Modifier) -> Unit = { m ->
                     AuditCameraSlotCard(
-                        label = "Before",
+                        label = "Current / Before",
                         file = beforeFile,
                         capturedAtMs = beforeCapturedAtMs,
                         testTag = "audit_capture_before_button",
@@ -314,10 +313,12 @@ fun ParentAuditLogDialog(
                             val ts = System.currentTimeMillis()
                             cameraController.launch(LocalProofStore.auditPhotoKey(itemType, itemId, "before", ts))
                         },
-                        modifier = Modifier.weight(1f)
+                        modifier = m
                     )
+                }
+                val afterCard: @Composable (Modifier) -> Unit = { m ->
                     AuditCameraSlotCard(
-                        label = "After",
+                        label = "After (optional)",
                         file = afterFile,
                         capturedAtMs = afterCapturedAtMs,
                         testTag = "audit_capture_after_button",
@@ -326,8 +327,22 @@ fun ParentAuditLogDialog(
                             val ts = System.currentTimeMillis()
                             cameraController.launch(LocalProofStore.auditPhotoKey(itemType, itemId, "after", ts))
                         },
-                        modifier = Modifier.weight(1f)
+                        modifier = m
                     )
+                }
+                if (isLargeFont) {
+                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        beforeCard(Modifier.fillMaxWidth())
+                        afterCard(Modifier.fillMaxWidth())
+                    }
+                } else {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        beforeCard(Modifier.weight(1f))
+                        afterCard(Modifier.weight(1f))
+                    }
                 }
 
                 if (!cameraError.isNullOrBlank()) {
@@ -345,11 +360,11 @@ fun ParentAuditLogDialog(
                     }
                 }
 
-                OutlinedTextField(
+                TidyTextField(
                     value = note,
                     onValueChange = { note = it.take(240) },
-                    label = { Text("Parent note (optional)") },
-                    placeholder = { Text("e.g. Clothes still on floor under desk") },
+                    label = "Parent note (optional)",
+                    placeholder = "e.g. Clothes still on floor under desk",
                     singleLine = false,
                     maxLines = 3,
                     modifier = Modifier
@@ -359,7 +374,7 @@ fun ParentAuditLogDialog(
 
                 if (!canSubmit) {
                     Text(
-                        text = "Capture both live Before and After photos to void completion.",
+                        text = "Capture at least one live photo to void completion.",
                         style = MaterialTheme.typography.labelSmall,
                         color = TidyTextMuted
                     )
@@ -381,8 +396,8 @@ fun ParentAuditLogDialog(
                 },
                 enabled = canSubmit,
                 colors = ButtonDefaults.buttonColors(
-                    containerColor = StatusCoralText,
-                    contentColor = TidyCanvas
+                    containerColor = MaterialTheme.colorScheme.error,
+                    contentColor = MaterialTheme.colorScheme.onError
                 ),
                 modifier = Modifier
                     .heightIn(min = 48.dp)
@@ -450,7 +465,7 @@ private fun AuditCameraSlotCard(
                 )
                 Text(
                     text = formatAuditTimestamp(capturedAtMs),
-                    style = MaterialTheme.typography.labelSmall,
+                    style = MaterialTheme.typography.labelSmall.tabular(),
                     color = TidyTextSecondary
                 )
             } else {
@@ -537,28 +552,46 @@ fun AuditEvidenceViewerDialog(
                         )
                         Text(
                             text = "Logged ${formatAuditTimestamp(evidence.auditLoggedAtMs)}. Today's unlock for screen time, Rewards, and cashouts is paused until a parent overrides this audit.",
-                            style = MaterialTheme.typography.bodySmall,
+                            style = MaterialTheme.typography.bodySmall.tabular(),
                             color = StatusCoralText
                         )
                     }
                 }
 
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    EvidencePhotoCard(
-                        label = "Before",
-                        file = beforeFile,
-                        capturedAtMs = evidence.beforeCapturedAtMs,
-                        modifier = Modifier.weight(1f)
-                    )
-                    EvidencePhotoCard(
-                        label = "After",
-                        file = afterFile,
-                        capturedAtMs = evidence.afterCapturedAtMs,
-                        modifier = Modifier.weight(1f)
-                    )
+                val isViewerLargeFont = androidx.compose.ui.platform.LocalDensity.current.fontScale >= 1.25f
+                if (isViewerLargeFont) {
+                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        EvidencePhotoCard(
+                            label = "Before",
+                            file = beforeFile,
+                            capturedAtMs = evidence.beforeCapturedAtMs,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                        EvidencePhotoCard(
+                            label = "After",
+                            file = afterFile,
+                            capturedAtMs = evidence.afterCapturedAtMs,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                    }
+                } else {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        EvidencePhotoCard(
+                            label = "Before",
+                            file = beforeFile,
+                            capturedAtMs = evidence.beforeCapturedAtMs,
+                            modifier = Modifier.weight(1f)
+                        )
+                        EvidencePhotoCard(
+                            label = "After",
+                            file = afterFile,
+                            capturedAtMs = evidence.afterCapturedAtMs,
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
                 }
 
                 if (evidence.auditNote.isNotBlank()) {
@@ -771,37 +804,63 @@ fun AdminOverrideDialog(
                 }
 
                 if (selectedAction == AuditOverrideAction.ISSUE_BONUS) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
-                    ) {
-                        OutlinedTextField(
-                            value = bonusPoundsInput,
-                            onValueChange = { bonusPoundsInput = it.filter { ch -> ch.isDigit() || ch == '.' }.take(8) },
-                            label = { Text("Bonus ($currencySymbol)") },
-                            singleLine = true,
-                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                            modifier = Modifier
-                                .weight(1f)
-                                .testTag("override_bonus_amount_input")
-                        )
-                        OutlinedTextField(
-                            value = bonusPointsInput,
-                            onValueChange = { bonusPointsInput = it.filter { ch -> ch.isDigit() }.take(6) },
-                            label = { Text("Bonus pts") },
-                            singleLine = true,
-                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                            modifier = Modifier
-                                .weight(1f)
-                                .testTag("override_bonus_points_input")
-                        )
+                    val isOverrideLargeFont = androidx.compose.ui.platform.LocalDensity.current.fontScale >= 1.25f
+                    if (isOverrideLargeFont) {
+                        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                            TidyTextField(
+                                value = bonusPoundsInput,
+                                onValueChange = { bonusPoundsInput = it.filter { ch -> ch.isDigit() || ch == '.' }.take(8) },
+                                label = "Bonus ($currencySymbol)",
+                                singleLine = true,
+                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .testTag("override_bonus_amount_input")
+                            )
+                            TidyTextField(
+                                value = bonusPointsInput,
+                                onValueChange = { bonusPointsInput = it.filter { ch -> ch.isDigit() }.take(6) },
+                                label = "Bonus pts",
+                                singleLine = true,
+                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .testTag("override_bonus_points_input")
+                            )
+                        }
+                    } else {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            TidyTextField(
+                                value = bonusPoundsInput,
+                                onValueChange = { bonusPoundsInput = it.filter { ch -> ch.isDigit() || ch == '.' }.take(8) },
+                                label = "Bonus ($currencySymbol)",
+                                singleLine = true,
+                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .testTag("override_bonus_amount_input")
+                            )
+                            TidyTextField(
+                                value = bonusPointsInput,
+                                onValueChange = { bonusPointsInput = it.filter { ch -> ch.isDigit() }.take(6) },
+                                label = "Bonus pts",
+                                singleLine = true,
+                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .testTag("override_bonus_points_input")
+                            )
+                        }
                     }
                 }
 
-                OutlinedTextField(
+                TidyTextField(
                     value = note,
                     onValueChange = { note = it.take(200) },
-                    label = { Text("Override note (optional)") },
+                    label = "Override note (optional)",
                     singleLine = false,
                     maxLines = 2,
                     modifier = Modifier

@@ -67,6 +67,7 @@ import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.Edit
+import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.material.icons.rounded.Feedback
 import androidx.compose.material.icons.rounded.Gavel
 import androidx.compose.material.icons.rounded.Lock
@@ -98,6 +99,8 @@ import com.example.ui.components.PhotoRequiredPill
 import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
@@ -517,6 +520,11 @@ fun ParentModeScreen(
     ) {
         // 1. Clean Top App Bar: Title + Household Subtitle + Overflow Menu ONLY (Apple HIG / M3)
         val viewAsTargetChild = data.activeChild ?: data.children.firstOrNull()
+        var viewAsMenuExpanded by remember { mutableStateOf(false) }
+        var selectedViewAsChildId by remember(data.activeChild?.id, data.children) {
+            mutableStateOf(viewAsTargetChild?.id)
+        }
+        val resolvedViewAsChild = data.children.firstOrNull { it.id == selectedViewAsChildId } ?: viewAsTargetChild
         Surface(
             color = TidyCardWhite,
             shadowElevation = 0.dp,
@@ -685,6 +693,187 @@ fun ParentModeScreen(
             }
         }
 
+        // Pinned Session Control Bar accessible across all 4 Admin HQ tabs
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(TidyCanvas)
+                .padding(horizontal = 16.dp, vertical = 8.dp),
+            contentAlignment = Alignment.Center
+        ) {
+            Surface(
+                shape = RoundedCornerShape(14.dp),
+                color = TidyCardWhite,
+                border = BorderStroke(0.5.dp, TidyOutlineSubtle),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .widthIn(max = 620.dp)
+                    .testTag("admin_session_control_bar")
+            ) {
+                BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+                    val stackSessionControls = maxWidth < 320.dp || isLargeFont
+                    val lockLabel = if (isExtraLargeFont) "Lock" else "Hand Back"
+                    val viewAsAction: @Composable (Modifier) -> Unit = { m ->
+                        if (resolvedViewAsChild != null) {
+                            Box(modifier = m) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Row(
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .heightIn(min = 48.dp)
+                                            .clickable(
+                                                role = Role.Button,
+                                                onClickLabel = "Switch to ${resolvedViewAsChild.name} and lock Admin HQ"
+                                            ) {
+                                                haptics.tick()
+                                                onViewAsChild(resolvedViewAsChild)
+                                            }
+                                            .padding(horizontal = 10.dp, vertical = 10.dp)
+                                            .testTag("admin_view_as_child_button"),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.Center
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Rounded.Visibility,
+                                            contentDescription = null,
+                                            tint = TidyPrimaryText,
+                                            modifier = Modifier.size(16.dp)
+                                        )
+                                        Spacer(Modifier.width(6.dp))
+                                        Text(
+                                            text = "View as ${resolvedViewAsChild.name}",
+                                            color = TidyPrimaryText,
+                                            style = MaterialTheme.typography.labelLarge,
+                                            fontWeight = FontWeight.SemiBold,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                    }
+                                    if (data.children.size > 1) {
+                                        IconButton(
+                                            onClick = { viewAsMenuExpanded = true },
+                                            modifier = Modifier
+                                                .size(48.dp)
+                                                .testTag("admin_view_as_child_picker")
+                                        ) {
+                                            Icon(
+                                                imageVector = Icons.Rounded.ExpandMore,
+                                                contentDescription = "Choose child to view as",
+                                                tint = TidyPrimaryText,
+                                                modifier = Modifier.size(18.dp)
+                                            )
+                                        }
+                                        DropdownMenu(
+                                            expanded = viewAsMenuExpanded,
+                                            onDismissRequest = { viewAsMenuExpanded = false }
+                                        ) {
+                                            data.children.forEach { childOption ->
+                                                DropdownMenuItem(
+                                                    text = { Text("View as ${childOption.name}") },
+                                                    onClick = {
+                                                        viewAsMenuExpanded = false
+                                                        selectedViewAsChildId = childOption.id
+                                                        onViewAsChild(childOption)
+                                                    }
+                                                )
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    if (stackSessionControls) {
+                        Column(modifier = Modifier.fillMaxWidth()) {
+                            if (resolvedViewAsChild != null) {
+                                viewAsAction(Modifier.fillMaxWidth())
+                                HorizontalDivider(thickness = 0.5.dp, color = TidyHairline)
+                            }
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .heightIn(min = 48.dp)
+                                    .clickable(role = Role.Button) {
+                                        haptics.tick()
+                                        onExitParentMode()
+                                    }
+                                    .padding(horizontal = 12.dp, vertical = 10.dp)
+                                    .testTag("exit_parent_mode_button"),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.Center
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Lock,
+                                    contentDescription = null,
+                                    tint = TidyNavyDeep,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                                Spacer(Modifier.width(6.dp))
+                                Text(
+                                    text = lockLabel,
+                                    color = TidyNavyDeep,
+                                    style = MaterialTheme.typography.labelLarge,
+                                    fontWeight = FontWeight.SemiBold,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                        }
+                    } else {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(IntrinsicSize.Min),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            if (resolvedViewAsChild != null) {
+                                viewAsAction(Modifier.weight(1f))
+                                Box(
+                                    modifier = Modifier
+                                        .width(0.5.dp)
+                                        .fillMaxHeight()
+                                        .padding(vertical = 8.dp)
+                                        .background(TidyHairline)
+                                )
+                            }
+                            Row(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .heightIn(min = 48.dp)
+                                    .clickable(role = Role.Button) {
+                                        haptics.tick()
+                                        onExitParentMode()
+                                    }
+                                    .padding(horizontal = 10.dp, vertical = 10.dp)
+                                    .testTag("exit_parent_mode_button"),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.Center
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Lock,
+                                    contentDescription = null,
+                                    tint = TidyNavyDeep,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                                Spacer(Modifier.width(6.dp))
+                                Text(
+                                    text = lockLabel,
+                                    color = TidyNavyDeep,
+                                    style = MaterialTheme.typography.labelLarge,
+                                    fontWeight = FontWeight.SemiBold,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
         val hasStickyBottomBar = selectedTab in listOf(1, 2, 4)
 
         Box(
@@ -811,158 +1000,6 @@ fun ParentModeScreen(
                                                             )
                                                         }
                                                     }
-                                                }
-                                            }
-                                        }
-                                    }
-                                }
-
-                                Surface(
-                                    shape = RoundedCornerShape(14.dp),
-                                    color = TidyCardWhite,
-                                    border = BorderStroke(0.5.dp, TidyOutlineSubtle),
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .testTag("admin_session_control_bar")
-                                ) {
-                                    BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
-                                        val stackSessionControls = maxWidth < 240.dp
-                                        val lockLabel = if (isExtraLargeFont) "Lock" else "Hand Back"
-                                        if (stackSessionControls) {
-                                            Column(modifier = Modifier.fillMaxWidth()) {
-                                                if (viewAsTargetChild != null) {
-                                                    Row(
-                                                        modifier = Modifier
-                                                            .fillMaxWidth()
-                                                            .heightIn(min = 48.dp)
-                                                            .clickable(role = Role.Button) {
-                                                                haptics.tick()
-                                                                onViewAsChild(viewAsTargetChild)
-                                                            }
-                                                            .padding(horizontal = 12.dp, vertical = 10.dp)
-                                                            .testTag("admin_view_as_child_button"),
-                                                        verticalAlignment = Alignment.CenterVertically,
-                                                        horizontalArrangement = Arrangement.Center
-                                                    ) {
-                                                        Icon(
-                                                            imageVector = Icons.Rounded.Visibility,
-                                                            contentDescription = null,
-                                                            tint = TidyPrimaryText,
-                                                            modifier = Modifier.size(16.dp)
-                                                        )
-                                                        Spacer(Modifier.width(6.dp))
-                                                        Text(
-                                                            text = "View as ${viewAsTargetChild.name}",
-                                                            color = TidyPrimaryText,
-                                                            style = MaterialTheme.typography.labelLarge,
-                                                            fontWeight = FontWeight.SemiBold,
-                                                            maxLines = 2
-                                                        )
-                                                    }
-                                                    HorizontalDivider(thickness = 0.5.dp, color = TidyHairline)
-                                                }
-                                                Row(
-                                                    modifier = Modifier
-                                                        .fillMaxWidth()
-                                                        .heightIn(min = 48.dp)
-                                                        .clickable(role = Role.Button) {
-                                                            haptics.tick()
-                                                            onExitParentMode()
-                                                        }
-                                                        .padding(horizontal = 12.dp, vertical = 10.dp)
-                                                        .testTag("exit_parent_mode_button"),
-                                                    verticalAlignment = Alignment.CenterVertically,
-                                                    horizontalArrangement = Arrangement.Center
-                                                ) {
-                                                    Icon(
-                                                        imageVector = Icons.Rounded.Lock,
-                                                        contentDescription = null,
-                                                        tint = TidyNavyDeep,
-                                                        modifier = Modifier.size(16.dp)
-                                                    )
-                                                    Spacer(Modifier.width(6.dp))
-                                                    Text(
-                                                        text = lockLabel,
-                                                        color = TidyNavyDeep,
-                                                        style = MaterialTheme.typography.labelLarge,
-                                                        fontWeight = FontWeight.SemiBold,
-                                                        maxLines = 1
-                                                    )
-                                                }
-                                            }
-                                        } else {
-                                            Row(
-                                                modifier = Modifier
-                                                    .fillMaxWidth()
-                                                    .height(IntrinsicSize.Min),
-                                                verticalAlignment = Alignment.CenterVertically
-                                            ) {
-                                                if (viewAsTargetChild != null) {
-                                                    Row(
-                                                        modifier = Modifier
-                                                            .weight(1f)
-                                                            .heightIn(min = 48.dp)
-                                                            .clickable(role = Role.Button) {
-                                                                haptics.tick()
-                                                                onViewAsChild(viewAsTargetChild)
-                                                            }
-                                                            .padding(horizontal = 10.dp, vertical = 10.dp)
-                                                            .testTag("admin_view_as_child_button"),
-                                                        verticalAlignment = Alignment.CenterVertically,
-                                                        horizontalArrangement = Arrangement.Center
-                                                    ) {
-                                                        Icon(
-                                                            imageVector = Icons.Rounded.Visibility,
-                                                            contentDescription = null,
-                                                            tint = TidyPrimaryText,
-                                                            modifier = Modifier.size(16.dp)
-                                                        )
-                                                        Spacer(Modifier.width(6.dp))
-                                                        Text(
-                                                            text = "View as ${viewAsTargetChild.name}",
-                                                            color = TidyPrimaryText,
-                                                            style = MaterialTheme.typography.labelLarge,
-                                                            fontWeight = FontWeight.SemiBold,
-                                                            maxLines = 1,
-                                                            overflow = TextOverflow.Ellipsis
-                                                        )
-                                                    }
-                                                    Box(
-                                                        modifier = Modifier
-                                                            .width(0.5.dp)
-                                                            .fillMaxHeight()
-                                                            .padding(vertical = 8.dp)
-                                                            .background(TidyHairline)
-                                                    )
-                                                }
-                                                Row(
-                                                    modifier = Modifier
-                                                        .weight(1f)
-                                                        .heightIn(min = 48.dp)
-                                                        .clickable(role = Role.Button) {
-                                                            haptics.tick()
-                                                            onExitParentMode()
-                                                        }
-                                                        .padding(horizontal = 10.dp, vertical = 10.dp)
-                                                        .testTag("exit_parent_mode_button"),
-                                                    verticalAlignment = Alignment.CenterVertically,
-                                                    horizontalArrangement = Arrangement.Center
-                                                ) {
-                                                    Icon(
-                                                        imageVector = Icons.Rounded.Lock,
-                                                        contentDescription = null,
-                                                        tint = TidyNavyDeep,
-                                                        modifier = Modifier.size(16.dp)
-                                                    )
-                                                    Spacer(Modifier.width(6.dp))
-                                                    Text(
-                                                        text = lockLabel,
-                                                        color = TidyNavyDeep,
-                                                        style = MaterialTheme.typography.labelLarge,
-                                                        fontWeight = FontWeight.SemiBold,
-                                                        maxLines = 1,
-                                                        softWrap = false
-                                                    )
                                                 }
                                             }
                                         }
@@ -1329,7 +1366,7 @@ fun ParentModeScreen(
                                             style = MaterialTheme.typography.bodySmall,
                                             color = TidyTextSecondary
                                         )
-                                        data.failedAuditStandards.forEach { std ->
+                                        data.failedAuditStandards.forEachIndexed { idx, std ->
                                             val childName = data.children.firstOrNull { it.id == std.childId }?.name ?: "Child"
                                             val evidence = AuditEvidenceUiModel(
                                                 itemType = "standard",
@@ -1385,7 +1422,9 @@ fun ParentModeScreen(
                                                     }
                                                 }
                                             }
-                                            HorizontalDivider(color = TidyOutlineSubtle.copy(alpha = 0.55f))
+                                            if (idx < data.failedAuditStandards.lastIndex || data.failedAuditChores.isNotEmpty()) {
+                                                HorizontalDivider(color = TidyOutlineSubtle.copy(alpha = 0.55f))
+                                            }
                                         }
                                         data.failedAuditChores.forEach { chore ->
                                             val targetId = chore.claimedByChildId.ifBlank { chore.assignedChildId }
@@ -1826,7 +1865,7 @@ fun ParentModeScreen(
                                                 colors = ButtonDefaults.buttonColors(containerColor = TidyEmerald, contentColor = Color.White),
                                                 shape = RoundedCornerShape(12.dp),
                                                 modifier = Modifier.heightIn(min = 48.dp)
-                                            ) { Text("Pass ✓") }
+                                            ) { Text("Pass") }
                                             OutlinedButton(
                                                 onClick = {
                                                     haptics.tick()
@@ -2471,7 +2510,7 @@ fun ParentModeScreen(
                                                     modifier = Modifier.testTag("admin_chore_rotation_pill_${chore.id}")
                                                 )
                                             }
-                                            if (chore.requiresPhotoProof || chore.isAuditFailed) {
+                                            if (chore.requiresPhotoProof || chore.isAuditFailedForDate(data.todayIsoDate)) {
                                                 Spacer(modifier = Modifier.height(6.dp))
                                                 FlowRow(
                                                     horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -2480,7 +2519,7 @@ fun ParentModeScreen(
                                                     if (chore.requiresPhotoProof) {
                                                         PhotoRequiredPill()
                                                     }
-                                                    if (chore.isAuditFailed) {
+                                                    if (chore.isAuditFailedForDate(data.todayIsoDate)) {
                                                         AuditFailedPill(
                                                             onClick = {
                                                                 val targetId = chore.claimedByChildId.ifBlank { chore.assignedChildId }
@@ -2520,23 +2559,12 @@ fun ParentModeScreen(
                                             Icon(Icons.Rounded.Delete, contentDescription = "Delete chore", tint = StatusCoralText)
                                         }
                                     }
-                                    Spacer(modifier = Modifier.height(8.dp))
-                                    FlowRow(
-                                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                        verticalArrangement = Arrangement.spacedBy(8.dp)
-                                    ) {
-                                        OutlinedButton(
-                                            onClick = { auditingChoreTarget = chore },
-                                            shape = RoundedCornerShape(12.dp),
-                                            modifier = Modifier
-                                                .heightIn(min = 48.dp)
-                                                .testTag("admin_audit_chore_${chore.id}")
+                                    if (chore.isAuditFailedForDate(data.todayIsoDate)) {
+                                        Spacer(modifier = Modifier.height(8.dp))
+                                        FlowRow(
+                                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                            verticalArrangement = Arrangement.spacedBy(8.dp)
                                         ) {
-                                            Icon(Icons.Rounded.Gavel, contentDescription = null, modifier = Modifier.size(16.dp))
-                                            Spacer(Modifier.width(6.dp))
-                                            Text("Audit & Log Failure", fontWeight = FontWeight.SemiBold)
-                                        }
-                                        if (chore.isAuditFailed) {
                                             Button(
                                                 onClick = {
                                                     val targetId = chore.claimedByChildId.ifBlank { chore.assignedChildId }
@@ -2669,7 +2697,7 @@ fun ParentModeScreen(
                                                             maxLines = 2,
                                                             overflow = TextOverflow.Ellipsis
                                                         )
-                                                        if (std.requiresPhotoProof || std.isAuditFailed) {
+                                                        if (std.requiresPhotoProof || std.isAuditFailedForDate(data.todayIsoDate)) {
                                                             Spacer(modifier = Modifier.height(4.dp))
                                                             FlowRow(
                                                                 horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -2678,7 +2706,7 @@ fun ParentModeScreen(
                                                                 if (std.requiresPhotoProof) {
                                                                     PhotoRequiredPill()
                                                                 }
-                                                                if (std.isAuditFailed) {
+                                                                if (std.isAuditFailedForDate(data.todayIsoDate)) {
                                                                     AuditFailedPill(
                                                                         onClick = {
                                                                             inspectingAuditEvidence = AuditEvidenceUiModel(
@@ -2709,23 +2737,11 @@ fun ParentModeScreen(
                                                         Icon(Icons.Rounded.Delete, contentDescription = "Delete standard", tint = StatusCoralText, modifier = Modifier.size(20.dp))
                                                     }
                                                 }
-                                                FlowRow(
-                                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                                    verticalArrangement = Arrangement.spacedBy(8.dp)
-                                                ) {
-                                                    OutlinedButton(
-                                                        onClick = { auditingStandardTarget = std },
-                                                        shape = RoundedCornerShape(10.dp),
-                                                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
-                                                        modifier = Modifier
-                                                            .heightIn(min = 48.dp)
-                                                            .testTag("admin_audit_standard_${std.id}")
+                                                if (std.isAuditFailedForDate(data.todayIsoDate)) {
+                                                    FlowRow(
+                                                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                                        verticalArrangement = Arrangement.spacedBy(8.dp)
                                                     ) {
-                                                        Icon(Icons.Rounded.Gavel, contentDescription = null, modifier = Modifier.size(16.dp))
-                                                        Spacer(Modifier.width(6.dp))
-                                                        Text("Audit & Log Failure", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
-                                                    }
-                                                    if (std.isAuditFailed) {
                                                         Button(
                                                             onClick = {
                                                                 overridingAuditTarget = AuditEvidenceUiModel(
@@ -3120,6 +3136,15 @@ fun ParentModeScreen(
                     onSetChildGroundedMode(child, untilMs, reason, lockRewards, lockScreenTime)
                 },
                 todayDayCode = data.todayDayCode,
+                todayIsoDate = data.todayIsoDate,
+                onAuditStandardFailure = { std ->
+                    auditingChildId = null
+                    auditingStandardTarget = std
+                },
+                onAuditChoreFailure = { chore ->
+                    auditingChildId = null
+                    auditingChoreTarget = chore
+                },
                 onDismiss = { auditingChildId = null }
             )
         }

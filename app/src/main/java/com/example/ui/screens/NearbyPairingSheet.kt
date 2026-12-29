@@ -340,7 +340,7 @@ fun NearbyPairingSheet(
                                     onAcceptAuth()
                                 },
                                 shape = RoundedCornerShape(12.dp),
-                                colors = ButtonDefaults.buttonColors(containerColor = TidyEmerald),
+                                colors = ButtonDefaults.buttonColors(containerColor = TidyEmerald, contentColor = Color.White),
                                 modifier = Modifier
                                     .weight(1f)
                                     .heightIn(min = 48.dp)
@@ -482,7 +482,7 @@ fun NearbyPairingSheet(
                     onClick = onSyncNow,
                     enabled = !nearbyState.isSyncing,
                     shape = RoundedCornerShape(16.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = TidyEmerald),
+                    colors = ButtonDefaults.buttonColors(containerColor = TidyEmerald, contentColor = Color.White),
                     modifier = Modifier
                         .fillMaxWidth()
                         .heightIn(min = 50.dp)

@@ -504,7 +504,7 @@ fun PaydayCeremonyDialog(
                                 },
                                 enabled = !isSettling && plan.allocations.isNotEmpty(),
                                 shape = RoundedCornerShape(12.dp),
-                                colors = ButtonDefaults.buttonColors(containerColor = TidyEmerald),
+                                colors = ButtonDefaults.buttonColors(containerColor = TidyEmerald, contentColor = Color.White),
                                 modifier = Modifier
                                     .weight(1f)
                                     .heightIn(min = 48.dp)

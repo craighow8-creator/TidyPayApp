@@ -171,7 +171,8 @@ import com.example.ui.theme.TidyOrangeText
 fun LocalProofImage(
     file: File,
     contentDescription: String,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    contentScale: ContentScale = ContentScale.Crop
 ) {
     val imageBitmap by produceState<ImageBitmap?>(
         initialValue = null,
@@ -188,7 +189,7 @@ fun LocalProofImage(
         Image(
             bitmap = bmp,
             contentDescription = contentDescription,
-            contentScale = ContentScale.Crop,
+            contentScale = contentScale,
             modifier = modifier
         )
     } else {

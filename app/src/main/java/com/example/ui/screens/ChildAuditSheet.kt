@@ -7,8 +7,6 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
@@ -29,6 +27,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Flag
+import androidx.compose.material.icons.rounded.Gavel
 import androidx.compose.material.icons.rounded.Healing
 import androidx.compose.material.icons.rounded.TaskAlt
 import androidx.compose.material.icons.automirrored.rounded.Undo
@@ -55,7 +54,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
@@ -151,6 +149,8 @@ fun ChildAuditSheet(
     onSetGroundedMode: ((untilEpochMs: Long, reason: String, lockRewards: Boolean, lockScreenTime: Boolean) -> Unit)? = null,
     todayDayCode: String = TidyPayEconomics.computeTodayDayCode(),
     todayIsoDate: String = RolloverCalculator.formatIsoDateKey(),
+    onAuditStandardFailure: ((DailyStandard) -> Unit)? = null,
+    onAuditChoreFailure: ((ChoreJob) -> Unit)? = null,
     onDismiss: () -> Unit
 ) {
     var flaggingStandard by remember { mutableStateOf<DailyStandard?>(null) }
@@ -548,22 +548,24 @@ fun ChildAuditSheet(
                                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                                     verticalArrangement = Arrangement.spacedBy(6.dp)
                                 ) {
+                                    val failedToday = std.isAuditFailedForDate(todayIsoDate)
                                     StatusPill(
                                         label = when {
+                                            failedToday -> "Audit Failed"
                                             std.flaggedNote.isNotBlank() -> "Flagged"
-                                            std.verifiedByParent -> "Verified ✓"
+                                            std.verifiedByParent -> "Verified"
                                             std.completedToday -> "Completed"
                                             std.inProgressToday -> "In Progress"
                                             else -> "Not Started"
                                         },
                                         containerColor = when {
-                                            std.flaggedNote.isNotBlank() -> StatusCoralContainer
+                                            failedToday || std.flaggedNote.isNotBlank() -> StatusCoralContainer
                                             std.verifiedByParent || std.completedToday -> TidyEmeraldContainer
                                             std.inProgressToday -> StatusSkyContainer
                                             else -> TidyCanvas
                                         },
                                         contentColor = when {
-                                            std.flaggedNote.isNotBlank() -> StatusCoralText
+                                            failedToday || std.flaggedNote.isNotBlank() -> StatusCoralText
                                             std.verifiedByParent || std.completedToday -> TidyEmeraldOnContainer
                                             std.inProgressToday -> StatusSkyText
                                             else -> TidyTextSecondary
@@ -597,6 +599,17 @@ fun ChildAuditSheet(
                                     flaggingStandard = std
                                 }) {
                                     Icon(Icons.Rounded.Flag, contentDescription = "Flag ${std.title}", tint = StatusCoralText)
+                                }
+                                if (onAuditStandardFailure != null) {
+                                    IconButton(
+                                        onClick = {
+                                            haptics.tick()
+                                            onAuditStandardFailure(std)
+                                        },
+                                        modifier = Modifier.testTag("child_audit_log_failure_std_${std.id}")
+                                    ) {
+                                        Icon(Icons.Rounded.Gavel, contentDescription = "Log audit failure for ${std.title}", tint = StatusCoralText)
+                                    }
                                 }
                             }
                         }
@@ -654,6 +667,19 @@ fun ChildAuditSheet(
                                     modifier = Modifier.heightIn(min = 48.dp)
                                 ) {
                                     Text("Reset", color = StatusAmberText)
+                                }
+                                if (onAuditChoreFailure != null) {
+                                    TextButton(
+                                        onClick = {
+                                            haptics.tick()
+                                            onAuditChoreFailure(chore)
+                                        },
+                                        modifier = Modifier
+                                            .heightIn(min = 48.dp)
+                                            .testTag("child_audit_log_failure_chore_${chore.id}")
+                                    ) {
+                                        Text("Log Failure", color = StatusCoralText)
+                                    }
                                 }
                             }
                         }

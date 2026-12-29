@@ -3,6 +3,9 @@ package com.example.ui.screens
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.rememberTransformableState
+import androidx.compose.foundation.gestures.transformable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -41,9 +44,19 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
@@ -282,13 +295,53 @@ internal fun ProofZoomViewerSheet(
                     Icon(Icons.Rounded.Close, contentDescription = "Close proof preview", tint = TidyNavyDeep)
                 }
             }
-            LocalProofImage(
-                file = file,
-                contentDescription = caption,
+            var scale by remember(file.absolutePath) { mutableFloatStateOf(1f) }
+            var offset by remember(file.absolutePath) { mutableStateOf(Offset.Zero) }
+            val transformState = rememberTransformableState { zoomChange, panChange, _ ->
+                val nextScale = (scale * zoomChange).coerceIn(1f, 4f)
+                scale = nextScale
+                offset = if (nextScale > 1f) offset + panChange else Offset.Zero
+            }
+            Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(340.dp)
+                    .height(360.dp)
                     .clip(RoundedCornerShape(16.dp))
+                    .background(TidySurfaceSubtle)
+                    .clipToBounds()
+                    .pointerInput(file.absolutePath) {
+                        detectTapGestures(
+                            onDoubleTap = {
+                                if (scale > 1.2f) {
+                                    scale = 1f
+                                    offset = Offset.Zero
+                                } else {
+                                    scale = 2.5f
+                                }
+                            }
+                        )
+                    }
+                    .transformable(state = transformState),
+                contentAlignment = Alignment.Center
+            ) {
+                LocalProofImage(
+                    file = file,
+                    contentDescription = caption,
+                    contentScale = ContentScale.Fit,
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .graphicsLayer(
+                            scaleX = scale,
+                            scaleY = scale,
+                            translationX = offset.x,
+                            translationY = offset.y
+                        )
+                )
+            }
+            Text(
+                text = "Pinch or double-tap to zoom",
+                style = MaterialTheme.typography.labelSmall,
+                color = TidyTextSecondary
             )
         }
     }

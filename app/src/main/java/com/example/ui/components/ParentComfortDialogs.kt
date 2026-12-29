@@ -263,7 +263,7 @@ fun BulkEveningSignOffSheet(
                     },
                     enabled = selectedIds.isNotEmpty() && (totalPendingStandards > 0 || totalPendingChores > 0),
                     shape = RoundedCornerShape(TidyTokens.ButtonRadius),
-                    colors = ButtonDefaults.buttonColors(containerColor = TidyEmerald),
+                    colors = ButtonDefaults.buttonColors(containerColor = TidyEmerald, contentColor = Color.White),
                     modifier = Modifier
                         .weight(1f)
                         .heightIn(min = 50.dp)
@@ -751,7 +751,7 @@ fun ReviewChoreProposalDialog(
                     haptics.confirm()
                     onAccept(pence, screenMins, openToAll)
                 },
-                colors = ButtonDefaults.buttonColors(containerColor = TidyEmerald),
+                colors = ButtonDefaults.buttonColors(containerColor = TidyEmerald, contentColor = Color.White),
                 shape = RoundedCornerShape(12.dp),
                 modifier = Modifier.heightIn(min = 48.dp).testTag("accept_proposal_button")
             ) { Text("Approve & Post") }
