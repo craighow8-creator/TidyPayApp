@@ -70,6 +70,7 @@ import com.example.data.ChoreJob
 import com.example.data.ChoreStatus
 import com.example.data.DailyStandard
 import com.example.data.FamilySettings
+import com.example.data.IrlSpendFundingSource
 import com.example.data.LocalProofStore
 import com.example.data.SpendCategory
 import com.example.data.StandardPeriod
@@ -395,7 +396,8 @@ fun IrlCardSpendAndGiftDialog(
     onRecordCardSpend: (child: ChildProfile, title: String, amountPence: Long, allowAdvance: Boolean, weeklyRepayPence: Long) -> Unit,
     onRecordGiftMoney: (child: ChildProfile, occasion: String, amountPence: Long, applySplit: Boolean) -> Unit,
     onDismiss: () -> Unit,
-    onRecordCardSpendWithCategory: ((child: ChildProfile, title: String, amountPence: Long, allowAdvance: Boolean, weeklyRepayPence: Long, category: SpendCategory) -> Unit)? = null
+    onRecordCardSpendWithCategory: ((child: ChildProfile, title: String, amountPence: Long, allowAdvance: Boolean, weeklyRepayPence: Long, category: SpendCategory) -> Unit)? = null,
+    onRecordCardSpendWithSource: ((child: ChildProfile, title: String, amountPence: Long, allowAdvance: Boolean, weeklyRepayPence: Long, category: SpendCategory, fundingSource: IrlSpendFundingSource) -> Unit)? = null
 ) {
     val haptics = rememberTidyHaptics()
     val currency = settings.currencySymbol
@@ -407,6 +409,7 @@ fun IrlCardSpendAndGiftDialog(
         mutableStateOf(if (mode == 0) "Book Fair" else "Tooth Fairy")
     }
     var spendCategory by remember { mutableStateOf(SpendCategory.BOOKS) }
+    var fundingSource by remember { mutableStateOf(IrlSpendFundingSource.AVAILABLE_ONLY) }
     var amountText by remember { mutableStateOf("5.00") }
     var allowAdvanceShortfall by remember { mutableStateOf(false) }
     var weeklyRepayPence by remember { mutableLongStateOf(200L) }
@@ -415,7 +418,13 @@ fun IrlCardSpendAndGiftDialog(
     val amountPence = ((amountText.toDoubleOrNull() ?: 0.0) * 100.0).roundToLong()
     val isValidAmount = amountPence in 10L..100_000L
     val childBalance = targetChild?.balancePence ?: 0L
-    val shortfallPence = (amountPence - childBalance).coerceAtLeast(0L)
+    val childVault = targetChild?.savedGoalPence ?: 0L
+    val effectiveAvailable = when (fundingSource) {
+        IrlSpendFundingSource.AVAILABLE_ONLY -> childBalance
+        IrlSpendFundingSource.VAULT_FIRST -> childVault
+        IrlSpendFundingSource.AVAILABLE_THEN_VAULT -> childBalance + childVault
+    }
+    val shortfallPence = (amountPence - effectiveAvailable).coerceAtLeast(0L)
     val canSubmitSpend = targetChild != null && isValidAmount && title.trim().isNotEmpty() &&
         (shortfallPence == 0L || allowAdvanceShortfall)
     val canSubmitGift = targetChild != null && isValidAmount && title.trim().isNotEmpty()
@@ -528,6 +537,35 @@ fun IrlCardSpendAndGiftDialog(
                     modifier = Modifier.fillMaxWidth().testTag("irl_gift_amount_input")
                 )
 
+                if (mode == 0 && targetChild != null && targetChild.savedGoalPence > 0L) {
+                    Text(
+                        text = "Pay from",
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        color = TidyTextSecondary
+                    )
+                    TidyChipRow {
+                        TidyFilterChip(
+                            label = "Available (${formatCurrencyPence(childBalance, currency)})",
+                            selected = fundingSource == IrlSpendFundingSource.AVAILABLE_ONLY,
+                            onClick = { fundingSource = IrlSpendFundingSource.AVAILABLE_ONLY },
+                            modifier = Modifier.testTag("irl_spend_source_available")
+                        )
+                        TidyFilterChip(
+                            label = "Vault (${formatCurrencyPence(childVault, currency)})",
+                            selected = fundingSource == IrlSpendFundingSource.VAULT_FIRST,
+                            onClick = { fundingSource = IrlSpendFundingSource.VAULT_FIRST },
+                            modifier = Modifier.testTag("irl_spend_source_vault")
+                        )
+                        TidyFilterChip(
+                            label = "Both",
+                            selected = fundingSource == IrlSpendFundingSource.AVAILABLE_THEN_VAULT,
+                            onClick = { fundingSource = IrlSpendFundingSource.AVAILABLE_THEN_VAULT },
+                            modifier = Modifier.testTag("irl_spend_source_both")
+                        )
+                    }
+                }
+
                 if (mode == 0 && targetChild != null && isValidAmount) {
                     if (shortfallPence > 0L) {
                         Surface(
@@ -537,7 +575,7 @@ fun IrlCardSpendAndGiftDialog(
                         ) {
                             Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                 Text(
-                                    text = "${targetChild.name} only has ${formatCurrencyPence(childBalance, currency)} ${com.example.TidyTerms.TERM_AVAILABLE_SHORT.lowercase()} (${formatCurrencyPence(shortfallPence, currency)} short).",
+                                    text = "${targetChild.name} only has ${formatCurrencyPence(effectiveAvailable, currency)} available (${formatCurrencyPence(shortfallPence, currency)} short).",
                                     style = MaterialTheme.typography.bodySmall.tabular(),
                                     color = StatusAmberText,
                                     fontWeight = FontWeight.SemiBold
@@ -607,7 +645,11 @@ fun IrlCardSpendAndGiftDialog(
                     val child = targetChild ?: return@Button
                     haptics.confirm()
                     if (mode == 0) {
-                        if (onRecordCardSpendWithCategory != null) {
+                        if (onRecordCardSpendWithSource != null) {
+                            onRecordCardSpendWithSource(
+                                child, title.trim(), amountPence, allowAdvanceShortfall, weeklyRepayPence, spendCategory, fundingSource
+                            )
+                        } else if (onRecordCardSpendWithCategory != null) {
                             onRecordCardSpendWithCategory(
                                 child, title.trim(), amountPence, allowAdvanceShortfall, weeklyRepayPence, spendCategory
                             )

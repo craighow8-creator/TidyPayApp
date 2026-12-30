@@ -17,6 +17,12 @@ enum class PayoutSchedule(val displayName: String, val shortLabel: String) {
     }
 }
 
+enum class IrlSpendFundingSource {
+    AVAILABLE_ONLY,
+    VAULT_FIRST,
+    AVAILABLE_THEN_VAULT
+}
+
 enum class StandardPeriod(val displayName: String) {
     MORNING("Morning"),
     AFTER_SCHOOL("After-School / College"),

@@ -2194,23 +2194,34 @@ class TidyPayRepository(
         next
     }
 
-    suspend fun paydayPayoutChild(child: ChildProfile, pointsPerPound: Long): Result<Unit> = runCatching {
+    suspend fun paydayPayoutChild(
+        child: ChildProfile,
+        pointsPerPound: Long,
+        amountPence: Long? = null
+    ): Result<Unit> = runCatching {
         val now = System.currentTimeMillis()
         database.withTransaction {
             val currentSettings = dao.getSettings()?.toDomain()
             if (isLinkedChildDevice(currentSettings)) return@withTransaction
             val fresh = dao.getChildById(child.id)?.toDomain() ?: child
-            val paid = fresh.balancePence.coerceAtLeast(0L)
+            val available = fresh.balancePence.coerceAtLeast(0L)
+            val requested = amountPence?.coerceAtLeast(0L) ?: available
+            val paid = minOf(available, requested)
             if (paid <= 0L) return@withTransaction
-            val periodKey = "${RolloverCalculator.formatIsoDateKey(now)}_p${currentSettings?.completedPaydaysCount ?: 0}"
+            val isFullPayout = paid >= available
+            val periodKey = if (isFullPayout) {
+                "${RolloverCalculator.formatIsoDateKey(now)}_p${currentSettings?.completedPaydaysCount ?: 0}"
+            } else {
+                "${RolloverCalculator.formatIsoDateKey(now)}_part_$now"
+            }
             val txId = LedgerTransactionIds.paydayPayout(fresh.id, periodKey)
             if (dao.getTransactionById(txId) != null) return@withTransaction
             val paidPoints = TidyPayEconomics.penceToPoints(paid, pointsPerPound)
             dao.upsertChild(
                 fresh.copy(
-                    balancePence = 0L,
+                    balancePence = (available - paid).coerceAtLeast(0L),
                     pointsBalance = (fresh.pointsBalance - paidPoints).coerceAtLeast(0L),
-                    weeklyEarnedPence = 0L,
+                    weeklyEarnedPence = if (isFullPayout) 0L else fresh.weeklyEarnedPence,
                     updatedAtEpochMs = now
                 ).toEntity()
             )
@@ -2219,7 +2230,7 @@ class TidyPayRepository(
                     id = txId,
                     childId = fresh.id,
                     childName = fresh.name,
-                    title = "Payday Payout",
+                    title = if (isFullPayout) "Payday Payout" else "Partial Payday Payout",
                     type = TransactionType.PAYDAY_PAYOUT.name,
                     amountPence = -paid,
                     pointsDelta = -paidPoints,
@@ -3014,9 +3025,10 @@ class TidyPayRepository(
         allowAdvanceForShortfall: Boolean,
         weeklyRepayPence: Long,
         settings: FamilySettings,
-        spendCategory: SpendCategory = SpendCategory.OTHER
+        spendCategory: SpendCategory = SpendCategory.OTHER,
+        fundingSource: IrlSpendFundingSource = IrlSpendFundingSource.AVAILABLE_ONLY
     ): Result<IrlCardSpendOutcome> = recordIrlCardSpendImpl(
-        childId, itemTitle, amountPence, allowAdvanceForShortfall, weeklyRepayPence, settings, spendCategory
+        childId, itemTitle, amountPence, allowAdvanceForShortfall, weeklyRepayPence, settings, spendCategory, fundingSource
     )
 
     suspend fun recordGiftMoney(

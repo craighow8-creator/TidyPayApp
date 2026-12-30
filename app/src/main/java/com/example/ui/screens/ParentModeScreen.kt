@@ -406,6 +406,8 @@ fun ParentModeScreen(
     onSaveStandardWithSchedule: ((String?, String, String, String, StandardPeriod, List<String>, Boolean, Boolean, Long, Long, Int) -> Unit)? = null,
     onCopyStandardToSiblingsWithSchedule: ((String, String, StandardPeriod, List<String>, Boolean, Boolean, Long, Long, List<String>, Int) -> Unit)? = null,
     onRecordIrlCardSpendWithCategory: ((ChildProfile, String, Long, Boolean, Long, SpendCategory) -> Unit)? = null,
+    onRecordIrlCardSpendWithSource: ((ChildProfile, String, Long, Boolean, Long, SpendCategory, com.example.data.IrlSpendFundingSource) -> Unit)? = null,
+    onPartialPaydayPayoutChild: ((ChildProfile, Long) -> Unit)? = null,
     onApprovePerkProposal: (String, String, Long, RewardCategory) -> Unit = { _, _, _, _ -> },
     onDismissPerkProposal: (String) -> Unit = {},
     onSaveAutoPayday: (Boolean, Int, Int) -> Unit = { _, _, _ -> },
@@ -3137,6 +3139,12 @@ fun ParentModeScreen(
                     onRecordIrlCardSpendWithCategory(child, title, amt, allowAdvance, repay, category)
                     showIrlOrGiftDialogMode = null
                 }
+            } else null,
+            onRecordCardSpendWithSource = if (onRecordIrlCardSpendWithSource != null) {
+                { child, title, amt, allowAdvance, repay, category, source ->
+                    onRecordIrlCardSpendWithSource(child, title, amt, allowAdvance, repay, category, source)
+                    showIrlOrGiftDialogMode = null
+                }
             } else null
         )
     }
@@ -3649,27 +3657,73 @@ fun ParentModeScreen(
     }
 
     confirmingPaydayChild?.let { child ->
+        var partialMode by remember(child.id) { mutableStateOf(false) }
+        var partialAmountText by remember(child.id) {
+            mutableStateOf(String.format(Locale.US, "%.2f", child.balancePence / 100.0))
+        }
+        val enteredPence = ((partialAmountText.toDoubleOrNull() ?: 0.0) * 100.0).roundToLong()
+        val effectivePayPence = if (partialMode) enteredPence else child.balancePence
+        val isFullPayout = !partialMode || effectivePayPence >= child.balancePence
+        val canPay = effectivePayPence in 1L..child.balancePence
+        val remainingPence = (child.balancePence - effectivePayPence).coerceAtLeast(0L)
         AlertDialog(
             onDismissRequest = { confirmingPaydayChild = null },
             containerColor = TidyCardWhite,
             title = { Text("Pay out ${child.name}?", fontWeight = FontWeight.Bold) },
             text = {
-                Text(
-                    "This settles ${child.name}'s full ${formatCurrencyPence(child.balancePence, currency)} Available Balance and resets their weekly earnings tracker to ${formatCurrencyPence(0L, currency)}.",
-                    color = TidyTextSecondary
-                )
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    if (onPartialPaydayPayoutChild != null && child.balancePence > 0L) {
+                        TidyChipRow {
+                            TidyFilterChip(
+                                label = "Full (${formatCurrencyPence(child.balancePence, currency)})",
+                                selected = !partialMode,
+                                onClick = { partialMode = false }
+                            )
+                            TidyFilterChip(
+                                label = "Partial Amount",
+                                selected = partialMode,
+                                onClick = { partialMode = true }
+                            )
+                        }
+                    }
+                    if (partialMode) {
+                        TidyTextField(
+                            value = partialAmountText,
+                            onValueChange = { partialAmountText = it },
+                            label = "Amount to pay now",
+                            prefix = currency,
+                            keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(
+                                keyboardType = androidx.compose.ui.text.input.KeyboardType.Decimal
+                            ),
+                            modifier = Modifier.fillMaxWidth().testTag("payday_partial_amount_input")
+                        )
+                    }
+                    Text(
+                        text = if (isFullPayout) {
+                            "Settles ${child.name}'s full ${formatCurrencyPence(child.balancePence, currency)} Available Balance and resets their weekly earnings tracker to ${formatCurrencyPence(0L, currency)}."
+                        } else {
+                            "Pays ${formatCurrencyPence(effectivePayPence.coerceAtLeast(0L), currency)} now, leaving ${formatCurrencyPence(remainingPence, currency)} in ${child.name}'s Available Balance without resetting their weekly tracker."
+                        },
+                        color = TidyTextSecondary
+                    )
+                }
             },
             confirmButton = {
                 Button(
                     onClick = {
                         haptics.confirm()
-                        onPaydayPayoutChild(child)
+                        if (isFullPayout) {
+                            onPaydayPayoutChild(child)
+                        } else {
+                            onPartialPaydayPayoutChild?.invoke(child, effectivePayPence)
+                        }
                         confirmingPaydayChild = null
                     },
+                    enabled = canPay,
                     shape = RoundedCornerShape(12.dp),
                     modifier = Modifier.heightIn(min = 48.dp).testTag("confirm_payday_payout_button")
                 ) {
-                    Text("Pay ${formatCurrencyPence(child.balancePence, currency)}", fontWeight = FontWeight.SemiBold)
+                    Text("Pay ${formatCurrencyPence(effectivePayPence.coerceAtLeast(0L), currency)}", fontWeight = FontWeight.SemiBold)
                 }
             },
             dismissButton = {

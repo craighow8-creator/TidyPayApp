@@ -180,7 +180,10 @@ internal fun AdminHqHost(
             onUndoLastBehavior = { viewModel.undoLastBehaviorAdjustment(data.children, data.settings) },
             onAddBehaviorPreset = { label, amt, pos -> viewModel.addBehaviorPreset(label, amt, pos) },
             onDeleteBehaviorPreset = { id -> viewModel.deleteBehaviorPreset(id) },
-            onPaydayPayoutChild = { child -> viewModel.paydayPayoutChild(child, data.settings.pointsPerPound) },
+            onPaydayPayoutChild = { child -> viewModel.paydayPayoutChild(child, data.settings.pointsPerPound, currencySymbol = data.settings.currencySymbol) },
+            onPartialPaydayPayoutChild = { child, amountPence ->
+                viewModel.paydayPayoutChild(child, data.settings.pointsPerPound, amountPence = amountPence, currencySymbol = data.settings.currencySymbol)
+            },
             onSharePayoutSummary = { onShareText(viewModel.buildPayoutShareText(data)) },
             onSetDeviceOwnerChild = { id -> viewModel.setDeviceOwnerChild(id) },
             onUpdateHouseholdConfig = { cap, days, sched, ptsPerPound ->
@@ -558,6 +561,11 @@ internal fun AdminHqHost(
             onRecordIrlCardSpendWithCategory = { child, title, amt, allowAdvance, repay, category ->
                 viewModel.recordIrlCardSpend(
                     child, title, amt, allowAdvance, repay, data.settings, category
+                )
+            },
+            onRecordIrlCardSpendWithSource = { child, title, amt, allowAdvance, repay, category, source ->
+                viewModel.recordIrlCardSpend(
+                    child, title, amt, allowAdvance, repay, data.settings, category, source
                 )
             },
             onApprovePerkProposal = { proposalId, finalTitle, finalCost, finalCategory ->

@@ -2610,10 +2610,21 @@ class TidyPayViewModel(
         }
     }
 
-    fun paydayPayoutChild(child: ChildProfile, pointsPerPound: Long) {
+    fun paydayPayoutChild(
+        child: ChildProfile,
+        pointsPerPound: Long,
+        amountPence: Long? = null,
+        currencySymbol: String = "£"
+    ) {
         viewModelScope.launch {
-            repository.paydayPayoutChild(child, pointsPerPound)
-                .onSuccess { _snackbarMessage.value = "Paid out ${child.name} and reset weekly tracker!" }
+            repository.paydayPayoutChild(child, pointsPerPound, amountPence)
+                .onSuccess {
+                    _snackbarMessage.value = if (amountPence != null && amountPence < child.balancePence) {
+                        "Paid out ${formatCurrencyPence(amountPence, currencySymbol)} to ${child.name}."
+                    } else {
+                        "Paid out ${child.name} and reset weekly tracker!"
+                    }
+                }
                 .onFailure { _snackbarMessage.value = it.localizedMessage ?: "Payday payout failed." }
         }
     }
@@ -3864,7 +3875,8 @@ class TidyPayViewModel(
         allowAdvanceForShortfall: Boolean,
         weeklyRepayPence: Long,
         settings: FamilySettings,
-        spendCategory: SpendCategory = SpendCategory.OTHER
+        spendCategory: SpendCategory = SpendCategory.OTHER,
+        fundingSource: com.example.data.IrlSpendFundingSource = com.example.data.IrlSpendFundingSource.AVAILABLE_ONLY
     ) {
         viewModelScope.launch {
             repository.recordIrlCardSpend(
@@ -3874,13 +3886,14 @@ class TidyPayViewModel(
                 allowAdvanceForShortfall = allowAdvanceForShortfall,
                 weeklyRepayPence = weeklyRepayPence,
                 settings = settings,
-                spendCategory = spendCategory
+                spendCategory = spendCategory,
+                fundingSource = fundingSource
             ).onSuccess { outcome ->
                 val sym = settings.currencySymbol
                 _snackbarMessage.value = if (outcome.advanceShortfallPence > 0L) {
                     "Logged ${formatCurrencyPence(amountPence, sym)} card purchase for ${child.name} (${formatCurrencyPence(outcome.advanceShortfallPence, sym)} added to IOU)."
                 } else {
-                    "Deducted ${formatCurrencyPence(outcome.spendDeductedPence, sym)} from ${child.name}'s Spend jar (${spendCategory.displayName})."
+                    "Deducted ${formatCurrencyPence(outcome.spendDeductedPence, sym)} from ${child.name} (${spendCategory.displayName})."
                 }
             }.onFailure {
                 _snackbarMessage.value = it.localizedMessage ?: "Could not record card purchase."

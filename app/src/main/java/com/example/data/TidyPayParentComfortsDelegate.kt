@@ -271,7 +271,8 @@ internal suspend fun TidyPayRepository.recordIrlCardSpendImpl(
     allowAdvanceForShortfall: Boolean,
     weeklyRepayPence: Long,
     settings: FamilySettings,
-    spendCategory: SpendCategory
+    spendCategory: SpendCategory,
+    fundingSource: IrlSpendFundingSource = IrlSpendFundingSource.AVAILABLE_ONLY
 ): Result<TidyPayRepository.IrlCardSpendOutcome> = runCatching {
     val cleanTitle = itemTitle.trim()
     require(cleanTitle.isNotEmpty()) { "Please enter what was bought." }
@@ -283,13 +284,36 @@ internal suspend fun TidyPayRepository.recordIrlCardSpendImpl(
         val child = dao.getChildById(childId)?.toDomain()
             ?: throw IllegalArgumentException("Child profile not found.")
         val available = child.balancePence.coerceAtLeast(0L)
-        if (amountPence > available && !allowAdvanceForShortfall) {
+        val vaultAvailable = child.savedGoalPence.coerceAtLeast(0L)
+        val spendDeducted: Long
+        val vaultDeducted: Long
+        when (fundingSource) {
+            IrlSpendFundingSource.AVAILABLE_ONLY -> {
+                spendDeducted = minOf(available, amountPence)
+                vaultDeducted = 0L
+            }
+            IrlSpendFundingSource.VAULT_FIRST -> {
+                vaultDeducted = minOf(vaultAvailable, amountPence)
+                spendDeducted = 0L
+            }
+            IrlSpendFundingSource.AVAILABLE_THEN_VAULT -> {
+                spendDeducted = minOf(available, amountPence)
+                val remaining = (amountPence - spendDeducted).coerceAtLeast(0L)
+                vaultDeducted = minOf(vaultAvailable, remaining)
+            }
+        }
+        val totalCovered = spendDeducted + vaultDeducted
+        val shortfallIou = (amountPence - totalCovered).coerceAtLeast(0L)
+        if (shortfallIou > 0L && !allowAdvanceForShortfall) {
+            val sourceLabel = when (fundingSource) {
+                IrlSpendFundingSource.AVAILABLE_ONLY -> "Spend jar"
+                IrlSpendFundingSource.VAULT_FIRST -> "Savings Vault"
+                IrlSpendFundingSource.AVAILABLE_THEN_VAULT -> "Available & Savings Vault"
+            }
             throw IllegalArgumentException(
-                "Only ${formatCurrencyPence(available, settings.currencySymbol)} in ${child.name}'s Spend jar. Enable IOU cover for the rest."
+                "Only ${formatCurrencyPence(totalCovered, settings.currencySymbol)} in ${child.name}'s $sourceLabel. Enable IOU cover for the rest."
             )
         }
-        val spendDeducted = minOf(available, amountPence)
-        val shortfallIou = (amountPence - spendDeducted).coerceAtLeast(0L)
         val pointsDeduct = TidyPayEconomics.penceToPoints(spendDeducted, settings.pointsPerPound)
         val nextOwed = child.advanceOwedPence + shortfallIou
         val nextWeeklyRepay = when {
@@ -302,21 +326,30 @@ internal suspend fun TidyPayRepository.recordIrlCardSpendImpl(
         dao.upsertChild(
             child.copy(
                 balancePence = (child.balancePence - spendDeducted).coerceAtLeast(0L),
+                savedGoalPence = (child.savedGoalPence - vaultDeducted).coerceAtLeast(0L),
                 pointsBalance = (child.pointsBalance - pointsDeduct).coerceAtLeast(0L),
                 advanceOwedPence = nextOwed,
                 advanceWeeklyRepayPence = nextWeeklyRepay,
                 updatedAtEpochMs = now
             ).toEntity()
         )
-        if (spendDeducted > 0L) {
+        if (totalCovered > 0L) {
+            val txTitle = when {
+                vaultDeducted > 0L && spendDeducted > 0L ->
+                    "Bought with Parent's Card (Available + Vault): $cleanTitle"
+                vaultDeducted > 0L ->
+                    "Bought with Parent's Card (Vault): $cleanTitle"
+                else ->
+                    "Bought with Parent's Card: $cleanTitle"
+            }
             dao.upsertTransaction(
                 WalletTransaction(
                     id = newId("tx"),
                     childId = child.id,
                     childName = child.name,
-                    title = "Bought with Parent's Card: $cleanTitle",
+                    title = txTitle,
                     type = TransactionType.IRL_CARD_SPEND.name,
-                    amountPence = -spendDeducted,
+                    amountPence = -totalCovered,
                     pointsDelta = -pointsDeduct,
                     status = TransactionStatus.FULFILLED.name,
                     spendCategory = spendCategory.name,
@@ -341,7 +374,7 @@ internal suspend fun TidyPayRepository.recordIrlCardSpendImpl(
                 ).toEntity()
             )
         }
-        outcome = TidyPayRepository.IrlCardSpendOutcome(spendDeductedPence = spendDeducted, advanceShortfallPence = shortfallIou)
+        outcome = TidyPayRepository.IrlCardSpendOutcome(spendDeductedPence = totalCovered, advanceShortfallPence = shortfallIou)
     }
     outcome
 }

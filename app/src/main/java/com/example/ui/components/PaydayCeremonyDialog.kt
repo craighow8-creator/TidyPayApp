@@ -81,6 +81,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import android.content.Context
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
@@ -135,7 +137,16 @@ fun PaydayCeremonyDialog(
     var selectedIds by remember(eligibleChildren) {
         mutableStateOf(eligibleChildren.map { it.id }.toSet())
     }
-    var payoutMethod by remember { mutableStateOf(PaydayMethod.CASH) }
+    val context = LocalContext.current
+    val paydayPrefs = remember(context) {
+        context.getSharedPreferences("tidypay_appearance_prefs", Context.MODE_PRIVATE)
+    }
+    var payoutMethod by remember {
+        val saved = paydayPrefs.getString("last_payday_method", null)
+        mutableStateOf(
+            PaydayMethod.entries.firstOrNull { it.name == saved } ?: PaydayMethod.CASH
+        )
+    }
     var showPerEnvelope by remember { mutableStateOf(false) }
     var packedEnvelopeIds by remember { mutableStateOf(emptySet<String>()) }
     var lastPackedChild by remember { mutableStateOf<Pair<String, String>?>(null) }
@@ -319,6 +330,7 @@ fun PaydayCeremonyDialog(
                                 onSelectMethod = {
                                     haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                     payoutMethod = it
+                                    paydayPrefs.edit().putString("last_payday_method", it.name).apply()
                                 },
                                 onTogglePerEnvelope = {
                                     haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)

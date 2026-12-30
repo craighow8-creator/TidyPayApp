@@ -27,6 +27,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ReceiptLong
@@ -41,10 +42,12 @@ import androidx.compose.material.icons.rounded.Remove
 import androidx.compose.material.icons.rounded.Savings
 import androidx.compose.material.icons.rounded.WorkspacePremium
 import androidx.compose.material3.BottomSheetDefaults
+import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -65,6 +68,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -91,6 +95,7 @@ import com.example.ui.components.TidyGroupedCard
 import com.example.ui.components.TidyGroupedDivider
 import com.example.ui.components.TidyGroupedNavigationRow
 import com.example.ui.components.TidySectionHeader
+import com.example.ui.components.TidySheetDialog
 import com.example.ui.components.TidyTabularDivider
 import com.example.ui.components.TidyTextField
 import com.example.ui.components.TidyTokens
@@ -122,6 +127,7 @@ import com.example.ui.theme.TidyTextSecondary
 import com.example.ui.theme.TidyTrackNeutral
 import com.example.ui.theme.TidyGoldText
 import androidx.compose.foundation.shape.CircleShape
+import kotlin.math.roundToLong
 
 private enum class SavingsToolSheet {
     BUCKETS,
@@ -164,6 +170,7 @@ fun SavingsVaultScreen(
     val walletHaptics = rememberTidyHaptics()
 
     var showEditGoalDialog by remember { mutableStateOf(false) }
+    var showCustomTransferDialog by remember { mutableStateOf(false) }
     var activeToolSheet by remember { mutableStateOf<SavingsToolSheet?>(null) }
     var activityFilter by remember { mutableStateOf("WEEK") }
     var activityTypeFilter by remember { mutableStateOf("ALL") }
@@ -596,6 +603,22 @@ fun SavingsVaultScreen(
                         modifier = Modifier.weight(1f).testTag("savings_quick_edit_goal_btn")
                     )
                 }
+                Spacer(modifier = Modifier.height(8.dp))
+                OutlinedButton(
+                    onClick = {
+                        walletHaptics.tick()
+                        showCustomTransferDialog = true
+                    },
+                    enabled = canEditActiveChild && (activeChild.balancePence >= 10L || (!data.isCloudChildDevice && activeChild.savedGoalPence >= 10L)),
+                    shape = RoundedCornerShape(12.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp)
+                        .heightIn(min = 48.dp)
+                        .testTag("savings_custom_transfer_btn")
+                ) {
+                    Text("Transfer Custom Amount", fontWeight = FontWeight.SemiBold)
+                }
             }
 
             // 3) Grouped Goals & Tools (Progressive Disclosure — 1 tap to rich sheets)
@@ -907,7 +930,8 @@ fun SavingsVaultScreen(
                         MilestoneBadgesShelf(
                             child = activeChild,
                             effectiveStreakDays = data.effectiveStreakFor(activeChild),
-                            transactions = data.transactions
+                            transactions = data.transactions,
+                            currencySymbol = currency
                         )
                     }
                 }
@@ -924,6 +948,91 @@ fun SavingsVaultScreen(
             onSave = { name, target ->
                 onUpdateSavingsGoal(name, target)
                 showEditGoalDialog = false
+            }
+        )
+    }
+
+    if (showCustomTransferDialog) {
+        var savingMode by remember { mutableStateOf(activeChild.balancePence >= 10L || data.isCloudChildDevice) }
+        var amountText by remember { mutableStateOf("5.00") }
+        val maxPence = if (savingMode) activeChild.balancePence else activeChild.savedGoalPence
+        val enteredPence = ((amountText.toDoubleOrNull() ?: 0.0) * 100.0).roundToLong()
+        val canTransfer = enteredPence in 10L..maxPence && (savingMode || !data.isCloudChildDevice)
+        TidySheetDialog(
+            onDismissRequest = { showCustomTransferDialog = false },
+            modifier = Modifier.testTag("custom_vault_transfer_dialog"),
+            title = { Text("Transfer to or from Vault", fontWeight = FontWeight.Bold) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    TidyChipRow {
+                        TidyFilterChip(
+                            label = "Save to Vault",
+                            selected = savingMode,
+                            onClick = { savingMode = true }
+                        )
+                        if (!data.isCloudChildDevice) {
+                            TidyFilterChip(
+                                label = "Unlock to Available",
+                                selected = !savingMode,
+                                onClick = { savingMode = false }
+                            )
+                        }
+                    }
+                    Text(
+                        text = if (savingMode) {
+                            "Available: ${formatCurrencyPence(activeChild.balancePence, currency)}"
+                        } else {
+                            "In Vault: ${formatCurrencyPence(activeChild.savedGoalPence, currency)}"
+                        },
+                        style = MaterialTheme.typography.bodySmall.tabular(),
+                        color = TidyTextSecondary
+                    )
+                    TidyChipRow {
+                        listOf(100L, 500L, 1000L).forEach { preset ->
+                            TidyFilterChip(
+                                label = formatCurrencyPence(preset, currency),
+                                selected = enteredPence == preset,
+                                onClick = { amountText = String.format(java.util.Locale.US, "%.2f", preset / 100.0) }
+                            )
+                        }
+                        if (maxPence >= 10L) {
+                            TidyFilterChip(
+                                label = "All",
+                                selected = enteredPence == maxPence,
+                                onClick = { amountText = String.format(java.util.Locale.US, "%.2f", maxPence / 100.0) }
+                            )
+                        }
+                    }
+                    TidyTextField(
+                        value = amountText,
+                        onValueChange = { amountText = it },
+                        label = "Amount",
+                        prefix = currency,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                        modifier = Modifier.fillMaxWidth().testTag("custom_vault_amount_input")
+                    )
+                }
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        onTransferVault(if (savingMode) enteredPence else -enteredPence)
+                        showCustomTransferDialog = false
+                    },
+                    enabled = canTransfer,
+                    shape = RoundedCornerShape(12.dp),
+                    modifier = Modifier.heightIn(min = 48.dp).testTag("confirm_custom_vault_transfer_button")
+                ) {
+                    Text(if (savingMode) "Save to Vault" else "Unlock")
+                }
+            },
+            dismissButton = {
+                TextButton(
+                    onClick = { showCustomTransferDialog = false },
+                    modifier = Modifier.heightIn(min = 48.dp)
+                ) {
+                    Text("Cancel")
+                }
             }
         )
     }
