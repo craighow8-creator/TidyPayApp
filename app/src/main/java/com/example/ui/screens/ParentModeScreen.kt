@@ -99,6 +99,7 @@ import com.example.ui.components.AuditFailedPill
 import com.example.ui.components.AuditOverrideAction
 import com.example.ui.components.ParentAuditLogDialog
 import com.example.ui.components.PhotoRequiredPill
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.BottomSheetDefaults
