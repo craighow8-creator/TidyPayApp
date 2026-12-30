@@ -1,5 +1,6 @@
 package com.example.ui.screens
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -9,15 +10,17 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -25,11 +28,13 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Flag
 import androidx.compose.material.icons.rounded.Gavel
 import androidx.compose.material.icons.rounded.Healing
 import androidx.compose.material.icons.rounded.TaskAlt
+import androidx.compose.material.icons.rounded.Visibility
 import androidx.compose.material.icons.automirrored.rounded.Undo
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -60,6 +65,7 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.data.ChildProfile
 import com.example.data.ChoreJob
@@ -96,6 +102,7 @@ import com.example.ui.theme.TidyCobalt
 import com.example.ui.theme.TidyEmerald
 import com.example.ui.theme.TidyEmeraldContainer
 import com.example.ui.theme.TidyEmeraldOnContainer
+import com.example.ui.theme.TidyHairline
 import com.example.ui.theme.TidyNavyDeep
 import com.example.ui.theme.TidyOutlineSubtle
 import com.example.ui.theme.TidyTextPrimary
@@ -151,8 +158,10 @@ fun ChildAuditSheet(
     todayIsoDate: String = RolloverCalculator.formatIsoDateKey(),
     onAuditStandardFailure: ((DailyStandard) -> Unit)? = null,
     onAuditChoreFailure: ((ChoreJob) -> Unit)? = null,
+    onViewAsChild: (() -> Unit)? = null,
     onDismiss: () -> Unit
 ) {
+    BackHandler { onDismiss() }
     var flaggingStandard by remember { mutableStateOf<DailyStandard?>(null) }
     var showIssueIouDialog by remember { mutableStateOf(false) }
     var showReduceIouDialog by remember { mutableStateOf(false) }
@@ -161,50 +170,125 @@ fun ChildAuditSheet(
     }
     var ledgerQuery by remember(child.id) { mutableStateOf("") }
     var ledgerFilter by remember(child.id) { mutableStateOf("ALL") }
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val haptics = rememberTidyHaptics()
 
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        sheetState = sheetState,
-        sheetMaxWidth = 640.dp,
-        tonalElevation = 0.dp,
-        contentWindowInsets = { WindowInsets(0, 0, 0, 0) },
-        containerColor = TidyCardWhite,
-        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
-        modifier = Modifier.testTag("child_audit_sheet")
+    Surface(
+        color = TidyCanvas,
+        modifier = Modifier
+            .fillMaxSize()
+            .testTag("child_audit_sheet")
     ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .verticalScroll(rememberScrollState())
-                .navigationBarsPadding()
-                .padding(horizontal = 20.dp)
-                .padding(bottom = 24.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                ChildAvatarCircle(
-                    initial = child.displayInitial,
-                    colorHex = child.avatarColorHex,
-                    size = 46.dp,
-                    childId = child.id
-                )
-                Spacer(modifier = Modifier.width(12.dp))
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = "${child.name} · Parent Audit",
-                        style = MaterialTheme.typography.headlineSmall,
-                        color = TidyTextPrimary,
-                        modifier = Modifier.semantics { heading() }
-                    )
-                    Text(
-                        text = "Wallet ${formatCurrencyPence(child.balancePence, currencySymbol)} · Vault ${formatCurrencyPence(child.savedGoalPence, currencySymbol)} · ${child.currentStreakDays}d streak",
-                        style = MaterialTheme.typography.bodySmall.tabular(),
-                        color = TidyTextSecondary
-                    )
+        Column(modifier = Modifier.fillMaxSize()) {
+            Surface(
+                color = TidyCardWhite,
+                shadowElevation = 0.dp,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .statusBarsPadding()
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 56.dp)
+                            .padding(start = 4.dp, end = 8.dp, top = 4.dp, bottom = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        IconButton(
+                            onClick = onDismiss,
+                            modifier = Modifier.testTag("close_child_audit_button")
+                        ) {
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
+                                contentDescription = "Back",
+                                tint = TidyNavyDeep
+                            )
+                        }
+                        Text(
+                            text = "${child.name} · Parent Audit",
+                            style = MaterialTheme.typography.titleLarge,
+                            fontWeight = FontWeight.Bold,
+                            color = TidyNavyDeep,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier
+                                .weight(1f)
+                                .semantics { heading() }
+                        )
+                        if (onViewAsChild != null) {
+                            TextButton(
+                                onClick = {
+                                    haptics.tick()
+                                    onViewAsChild()
+                                },
+                                modifier = Modifier
+                                    .heightIn(min = 48.dp)
+                                    .testTag("child_audit_view_as_button")
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Visibility,
+                                    contentDescription = null,
+                                    tint = TidyPrimaryText,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                                Spacer(modifier = Modifier.width(4.dp))
+                                Text("View as", color = TidyPrimaryText, fontWeight = FontWeight.SemiBold)
+                            }
+                        }
+                    }
+                    HorizontalDivider(thickness = 0.5.dp, color = TidyHairline)
                 }
             }
+
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxWidth(),
+                contentAlignment = Alignment.TopCenter
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .widthIn(max = 620.dp)
+                        .verticalScroll(rememberScrollState())
+                        .navigationBarsPadding()
+                        .padding(horizontal = 16.dp, vertical = 16.dp),
+                    verticalArrangement = Arrangement.spacedBy(16.dp)
+                ) {
+                    Surface(
+                        shape = RoundedCornerShape(16.dp),
+                        color = TidyCardWhite,
+                        border = BorderStroke(1.dp, TidyOutlineSubtle),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(14.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            ChildAvatarCircle(
+                                initial = child.displayInitial,
+                                colorHex = child.avatarColorHex,
+                                size = 46.dp,
+                                childId = child.id
+                            )
+                            Spacer(modifier = Modifier.width(12.dp))
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = child.name,
+                                    style = MaterialTheme.typography.titleMedium,
+                                    fontWeight = FontWeight.Bold,
+                                    color = TidyNavyDeep
+                                )
+                                Text(
+                                    text = "Wallet ${formatCurrencyPence(child.balancePence, currencySymbol)} · Vault ${formatCurrencyPence(child.savedGoalPence, currencySymbol)} · ${child.currentStreakDays}d streak",
+                                    style = MaterialTheme.typography.bodySmall.tabular(),
+                                    color = TidyTextSecondary
+                                )
+                            }
+                        }
+                    }
 
             // 7-Day Consistency Bar Chart (distinguishes Completed emerald, Sick Freeze sky-indigo, and Pending neutral)
             val weekSlotIsoDates = remember(todayDayCode, todayIsoDate) {
@@ -778,12 +862,13 @@ fun ChildAuditSheet(
                                     text = formatSignedCurrencyPence(tx.amountPence, currencySymbol),
                                     style = MaterialTheme.typography.labelLarge.tabular(),
                                     fontWeight = FontWeight.Bold,
-                                    color = if (tx.amountPence >= 0L) TidyEmerald else StatusCoralText
+                                    color = if (tx.amountPence >= 0L) TidyEmeraldOnContainer else StatusCoralText
                                 )
                             }
                         }
                     }
                 }
+            }
             }
         }
     }

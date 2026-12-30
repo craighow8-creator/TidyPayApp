@@ -1,31 +1,34 @@
 package com.example.ui.screens
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Check
-import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.Lock
@@ -209,54 +212,57 @@ internal fun HouseholdSettingsSheet(
     var newPresetPositive by remember { mutableStateOf(true) }
     var presetError by remember { mutableStateOf<String?>(null) }
 
-    val settingsSheetState = rememberModalBottomSheetState(
-        skipPartiallyExpanded = true,
-        confirmValueChange = { it != SheetValue.Hidden }
-    )
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        sheetState = settingsSheetState,
-        sheetMaxWidth = 640.dp,
-        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
-        containerColor = TidyCanvas,
-        tonalElevation = 0.dp,
-        dragHandle = null,
-        contentWindowInsets = { WindowInsets(0, 0, 0, 0) },
-        modifier = Modifier.testTag("household_settings_sheet")
+    BackHandler { onDismiss() }
+
+    Surface(
+        color = TidyCanvas,
+        modifier = Modifier
+            .fillMaxSize()
+            .testTag("household_settings_sheet")
     ) {
         Column(
             modifier = Modifier
-                .fillMaxWidth()
-                .fillMaxHeight(0.92f)
+                .fillMaxSize()
                 .navigationBarsPadding()
                 .imePadding()
         ) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 20.dp, vertical = 12.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
+            Surface(
+                color = TidyCardWhite,
+                shadowElevation = 0.dp,
+                modifier = Modifier.fillMaxWidth()
             ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = "Household Settings",
-                        style = MaterialTheme.typography.titleLarge,
-                        fontWeight = FontWeight.Bold,
-                        color = TidyNavyDeep,
-                        modifier = Modifier.semantics { heading() }
-                    )
-                    Text(
-                        text = data.settings.familyName.ifBlank { "Family rules, security & devices" },
-                        style = MaterialTheme.typography.bodySmall,
-                        color = TidyTextSecondary
-                    )
-                }
-                IconButton(
-                    onClick = onDismiss,
-                    modifier = Modifier.testTag("close_household_settings_button")
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .statusBarsPadding()
+                        .heightIn(min = 56.dp)
+                        .padding(start = 4.dp, end = 16.dp, top = 4.dp, bottom = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Icon(Icons.Rounded.Close, contentDescription = "Close Household Settings", tint = TidyNavyDeep)
+                    IconButton(
+                        onClick = onDismiss,
+                        modifier = Modifier.testTag("close_household_settings_button")
+                    ) {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
+                            contentDescription = "Back to Admin HQ",
+                            tint = TidyNavyDeep
+                        )
+                    }
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = "Household Settings",
+                            style = MaterialTheme.typography.titleLarge,
+                            fontWeight = FontWeight.Bold,
+                            color = TidyNavyDeep,
+                            modifier = Modifier.semantics { heading() }
+                        )
+                        Text(
+                            text = data.settings.familyName.ifBlank { "Family rules, security & devices" },
+                            style = MaterialTheme.typography.bodySmall,
+                            color = TidyTextSecondary
+                        )
+                    }
                 }
             }
             HorizontalDivider(thickness = 0.5.dp, color = TidyHairline)
@@ -330,16 +336,21 @@ internal fun HouseholdSettingsSheet(
             val showDevices = selectedSettingsCategory == HouseholdSettingsCategory.DEVICES || selectedSettingsCategory == HouseholdSettingsCategory.ALL
             val showMore = selectedSettingsCategory == HouseholdSettingsCategory.MORE || selectedSettingsCategory == HouseholdSettingsCategory.ALL
 
-            LazyColumn(
-                state = settingsListState,
+            Box(
                 modifier = Modifier
-                    .fillMaxWidth()
                     .weight(1f)
-                    .blockBottomSheetNestedScroll()
-                    .testTag("household_settings_list"),
-                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 16.dp),
-                verticalArrangement = Arrangement.spacedBy(16.dp)
+                    .fillMaxWidth(),
+                contentAlignment = Alignment.TopCenter
             ) {
+                LazyColumn(
+                    state = settingsListState,
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .widthIn(max = 620.dp)
+                        .testTag("household_settings_list"),
+                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 16.dp),
+                    verticalArrangement = Arrangement.spacedBy(16.dp)
+                ) {
                 // ==================== ESSENTIALS: Child Profiles, Budget & Pay Gate, School Calendar, Reminders ====================
                 if (showEssentials) {
                     item(key = "settings_children_header") {
@@ -1192,6 +1203,7 @@ internal fun HouseholdSettingsSheet(
                         )
                     }
                 }
+            }
             }
         }
     }
