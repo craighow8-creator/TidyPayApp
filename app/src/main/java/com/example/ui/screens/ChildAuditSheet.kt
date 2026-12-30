@@ -59,6 +59,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
@@ -71,10 +72,13 @@ import com.example.data.ChildProfile
 import com.example.data.ChoreJob
 import com.example.data.ChoreStatus
 import com.example.data.DailyStandard
+import com.example.data.LocalProofStore
 import com.example.data.RolloverCalculator
 import com.example.data.TidyPayEconomics
 import com.example.data.WEEK_DAY_CODES
 import com.example.data.formatCurrencyPence
+import com.example.data.formatShortTimestamp
+import java.io.File
 import java.util.Calendar
 import java.util.Locale
 import com.example.ui.components.ChildAvatarCircle
@@ -170,6 +174,10 @@ fun ChildAuditSheet(
     }
     var ledgerQuery by remember(child.id) { mutableStateOf("") }
     var ledgerFilter by remember(child.id) { mutableStateOf("ALL") }
+    var showAllLedger by remember(child.id) { mutableStateOf(false) }
+    var zoomingProof by remember { mutableStateOf<Pair<String, File>?>(null) }
+    val context = LocalContext.current
+    val proofStore = remember(context) { LocalProofStore(context) }
     val haptics = rememberTidyHaptics()
 
     Surface(
@@ -324,7 +332,8 @@ fun ChildAuditSheet(
             }
             Surface(
                 shape = RoundedCornerShape(16.dp),
-                color = TidyCanvas,
+                color = TidyCardWhite,
+                border = BorderStroke(1.dp, TidyOutlineSubtle),
                 modifier = Modifier
                     .fillMaxWidth()
                     .testTag("audit_consistency_card")
@@ -497,8 +506,8 @@ fun ChildAuditSheet(
             // Pocket Money Pause Toggle & Reason
             Surface(
                 shape = RoundedCornerShape(16.dp),
-                color = if (child.allowancePaused) StatusAmberContainer.copy(alpha = 0.7f) else TidyCanvas,
-                border = if (child.allowancePaused) BorderStroke(1.dp, StatusAmberText.copy(alpha = 0.35f)) else null,
+                color = if (child.allowancePaused) StatusAmberContainer.copy(alpha = 0.7f) else TidyCardWhite,
+                border = BorderStroke(1.dp, if (child.allowancePaused) StatusAmberText.copy(alpha = 0.35f) else TidyOutlineSubtle),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Column(
@@ -549,7 +558,7 @@ fun ChildAuditSheet(
             // Advance / IOU Manager Card
             Surface(
                 shape = RoundedCornerShape(16.dp),
-                color = if (child.hasActiveAdvance) StatusAmberContainer.copy(alpha = 0.55f) else TidyCanvas,
+                color = if (child.hasActiveAdvance) StatusAmberContainer.copy(alpha = 0.55f) else TidyCardWhite,
                 border = BorderStroke(1.dp, if (child.hasActiveAdvance) StatusAmberText.copy(alpha = 0.35f) else TidyOutlineSubtle),
                 modifier = Modifier.fillMaxWidth()
             ) {
@@ -608,7 +617,7 @@ fun ChildAuditSheet(
             if (standards.isEmpty()) {
                 TidyEmptyStateCard(
                     title = "No ${com.example.TidyTerms.TERM_DAILY_STANDARDS_LOWER} assigned",
-                    subtitle = "Add ${com.example.TidyTerms.TERM_DAILY_STANDARDS_LOWER} in Jobs so ${child.name} can track and unlock earnings.",
+                    subtitle = "Add ${com.example.TidyTerms.TERM_DAILY_STANDARDS_LOWER} in House so ${child.name} can track and unlock earnings.",
                     icon = Icons.Rounded.TaskAlt,
                     iconTint = TidyPrimaryText,
                     iconContainerColor = StatusPurpleContainer
@@ -661,38 +670,78 @@ fun ChildAuditSheet(
                                     Text(std.flaggedNote, style = MaterialTheme.typography.bodySmall, color = StatusCoralText)
                                 }
                             }
+                            val stdProof = remember(std.id, std.updatedAtEpochMs) {
+                                proofStore.getProofFileIfExists(LocalProofStore.standardProofKey(std.id))
+                            }
+                            if (stdProof != null) {
+                                InlineProofThumbnailTile(
+                                    label = "PROOF",
+                                    file = stdProof,
+                                    contentDescription = "${std.title} proof photo",
+                                    height = 108.dp,
+                                    testTag = "child_audit_std_proof_${std.id}",
+                                    onClick = { zoomingProof = std.title to stdProof },
+                                    modifier = Modifier.fillMaxWidth()
+                                )
+                            }
                             FlowRow(
                                 modifier = Modifier.fillMaxWidth(),
                                 horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.End),
                                 verticalArrangement = Arrangement.spacedBy(4.dp)
                             ) {
-                                IconButton(onClick = {
-                                    haptics.confirm()
-                                    onVerifyOrFlagStandard(std, true, true, "")
-                                }) {
-                                    Icon(Icons.Rounded.CheckCircle, contentDescription = "Verify ${std.title}", tint = TidyEmerald)
+                                TextButton(
+                                    onClick = {
+                                        haptics.confirm()
+                                        onVerifyOrFlagStandard(std, true, true, "")
+                                    },
+                                    modifier = Modifier
+                                        .heightIn(min = 48.dp)
+                                        .semantics { contentDescription = "Verify ${std.title}" }
+                                ) {
+                                    Icon(Icons.Rounded.CheckCircle, contentDescription = null, tint = TidyEmerald, modifier = Modifier.size(16.dp))
+                                    Spacer(Modifier.width(4.dp))
+                                    Text("Verify", color = TidyEmeraldOnContainer, fontWeight = FontWeight.SemiBold)
                                 }
-                                IconButton(onClick = {
-                                    haptics.tick()
-                                    onVerifyOrFlagStandard(std, false, false, "")
-                                }) {
-                                    Icon(Icons.AutoMirrored.Rounded.Undo, contentDescription = "Undo ${std.title}", tint = TidyTextSecondary)
+                                TextButton(
+                                    onClick = {
+                                        haptics.tick()
+                                        onVerifyOrFlagStandard(std, false, false, "")
+                                    },
+                                    modifier = Modifier
+                                        .heightIn(min = 48.dp)
+                                        .semantics { contentDescription = "Undo ${std.title}" }
+                                ) {
+                                    Icon(Icons.AutoMirrored.Rounded.Undo, contentDescription = null, tint = TidyTextSecondary, modifier = Modifier.size(16.dp))
+                                    Spacer(Modifier.width(4.dp))
+                                    Text("Undo", color = TidyTextSecondary, fontWeight = FontWeight.Medium)
                                 }
-                                IconButton(onClick = {
-                                    haptics.tick()
-                                    flaggingStandard = std
-                                }) {
-                                    Icon(Icons.Rounded.Flag, contentDescription = "Flag ${std.title}", tint = StatusCoralText)
+                                TextButton(
+                                    onClick = {
+                                        haptics.tick()
+                                        flaggingStandard = std
+                                    },
+                                    modifier = Modifier
+                                        .heightIn(min = 48.dp)
+                                        .semantics { contentDescription = "Flag ${std.title}" }
+                                ) {
+                                    Icon(Icons.Rounded.Flag, contentDescription = null, tint = StatusCoralText, modifier = Modifier.size(16.dp))
+                                    Spacer(Modifier.width(4.dp))
+                                    Text("Flag", color = StatusCoralText, fontWeight = FontWeight.Medium)
                                 }
                                 if (onAuditStandardFailure != null) {
-                                    IconButton(
+                                    TextButton(
                                         onClick = {
                                             haptics.tick()
                                             onAuditStandardFailure(std)
                                         },
-                                        modifier = Modifier.testTag("child_audit_log_failure_std_${std.id}")
+                                        modifier = Modifier
+                                            .heightIn(min = 48.dp)
+                                            .semantics { contentDescription = "Log audit failure for ${std.title}" }
+                                            .testTag("child_audit_log_failure_std_${std.id}")
                                     ) {
-                                        Icon(Icons.Rounded.Gavel, contentDescription = "Log audit failure for ${std.title}", tint = StatusCoralText)
+                                        Icon(Icons.Rounded.Gavel, contentDescription = null, tint = StatusCoralText, modifier = Modifier.size(16.dp))
+                                        Spacer(Modifier.width(4.dp))
+                                        Text("Audit Fail", color = StatusCoralText, fontWeight = FontWeight.SemiBold)
                                     }
                                 }
                             }
@@ -712,7 +761,8 @@ fun ChildAuditSheet(
                 activeChores.forEach { chore ->
                     Surface(
                         shape = RoundedCornerShape(16.dp),
-                        color = TidyCanvas,
+                        color = TidyCardWhite,
+                        border = BorderStroke(1.dp, TidyOutlineSubtle),
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Column(
@@ -804,7 +854,7 @@ fun ChildAuditSheet(
                         )
                     }
                 }
-                val matchingTxs = remember(transactions, ledgerQuery, ledgerFilter) {
+                val matchingAllTxs = remember(transactions, ledgerQuery, ledgerFilter) {
                     val q = ledgerQuery.trim().lowercase()
                     transactions.filter { tx ->
                         val typeMatch = when (ledgerFilter) {
@@ -835,19 +885,21 @@ fun ChildAuditSheet(
                             tx.title.lowercase().contains(q) ||
                             tx.typeEnum.label.lowercase().contains(q)
                         typeMatch && queryMatch
-                    }.take(25)
+                    }
                 }
-                if (matchingTxs.isEmpty()) {
+                val visibleTxs = if (showAllLedger) matchingAllTxs else matchingAllTxs.take(25)
+                if (matchingAllTxs.isEmpty()) {
                     Text(
                         text = "No matching entries for \"$ledgerQuery\".",
                         style = MaterialTheme.typography.bodySmall,
                         color = TidyTextMuted
                     )
                 } else {
-                    matchingTxs.forEach { tx ->
+                    visibleTxs.forEach { tx ->
                         Surface(
                             shape = RoundedCornerShape(12.dp),
-                            color = TidyCanvas,
+                            color = TidyCardWhite,
+                            border = BorderStroke(1.dp, TidyOutlineSubtle),
                             modifier = Modifier.fillMaxWidth()
                         ) {
                             Row(
@@ -856,7 +908,11 @@ fun ChildAuditSheet(
                             ) {
                                 Column(modifier = Modifier.weight(1f)) {
                                     Text(tx.title, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold, color = TidyTextPrimary)
-                                    Text(tx.typeEnum.label, style = MaterialTheme.typography.labelSmall, color = TidyTextSecondary)
+                                    Text(
+                                        text = "${tx.typeEnum.label} · ${formatShortTimestamp(tx.createdAtEpochMs)}",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = TidyTextSecondary
+                                    )
                                 }
                                 Text(
                                     text = formatSignedCurrencyPence(tx.amountPence, currencySymbol),
@@ -867,11 +923,28 @@ fun ChildAuditSheet(
                             }
                         }
                     }
+                    if (matchingAllTxs.size > 25 && !showAllLedger) {
+                        OutlinedButton(
+                            onClick = { showAllLedger = true },
+                            shape = RoundedCornerShape(12.dp),
+                            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
+                        ) {
+                            Text("Show all ${matchingAllTxs.size} entries", fontWeight = FontWeight.SemiBold)
+                        }
+                    }
                 }
             }
                 }
             }
         }
+    }
+
+    zoomingProof?.let { (caption, file) ->
+        ProofZoomViewerSheet(
+            caption = caption,
+            file = file,
+            onDismiss = { zoomingProof = null }
+        )
     }
 
     if (showIssueIouDialog) {

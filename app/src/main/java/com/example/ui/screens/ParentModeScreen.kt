@@ -458,6 +458,8 @@ fun ParentModeScreen(
     var zoomedProofEntry by remember { mutableStateOf<Pair<String, java.io.File>?>(null) }
     var showPaydayCeremonyDialog by remember { mutableStateOf(false) }
     var showBulkEveningSignOff by remember { mutableStateOf(false) }
+    var confirmingDeleteTarget by remember { mutableStateOf<Triple<String, String, () -> Unit>?>(null) }
+    var confirmingPaydayChild by remember { mutableStateOf<ChildProfile?>(null) }
     var showIrlOrGiftDialogMode by remember { mutableStateOf<Int?>(null) } // null=hidden, 0=card spend, 1=gift
     var reviewingProposal by remember { mutableStateOf<ChoreJob?>(null) }
     var approvingPerkProposal by remember { mutableStateOf<PerkProposal?>(null) }
@@ -2155,8 +2157,8 @@ fun ParentModeScreen(
                                                     }
                                                     Button(
                                                         onClick = {
-                                                            haptics.confirm()
-                                                            onPaydayPayoutChild(c)
+                                                            haptics.tick()
+                                                            confirmingPaydayChild = c
                                                         },
                                                         enabled = c.balancePence > 0L,
                                                         shape = RoundedCornerShape(12.dp),
@@ -2568,7 +2570,9 @@ fun ParentModeScreen(
                                         IconButton(onClick = { editingChore = chore }) {
                                             Icon(Icons.Rounded.Edit, contentDescription = "Edit chore", tint = TidyPrimaryText)
                                         }
-                                        IconButton(onClick = { onDeleteChore(chore.id) }) {
+                                        IconButton(onClick = {
+                                            confirmingDeleteTarget = Triple("Chore", chore.title) { onDeleteChore(chore.id) }
+                                        }) {
                                             Icon(Icons.Rounded.Delete, contentDescription = "Delete chore", tint = StatusCoralText)
                                         }
                                     }
@@ -2760,7 +2764,9 @@ fun ParentModeScreen(
                                                     IconButton(onClick = { editingStandard = std }) {
                                                         Icon(Icons.Rounded.Edit, contentDescription = "Edit standard", tint = TidyPrimaryText, modifier = Modifier.size(20.dp))
                                                     }
-                                                    IconButton(onClick = { onDeleteStandard(std.id) }) {
+                                                    IconButton(onClick = {
+                                                        confirmingDeleteTarget = Triple("Daily Standard", std.title) { onDeleteStandard(std.id) }
+                                                    }) {
                                                         Icon(Icons.Rounded.Delete, contentDescription = "Delete standard", tint = StatusCoralText, modifier = Modifier.size(20.dp))
                                                     }
                                                 }
@@ -2856,7 +2862,9 @@ fun ParentModeScreen(
                                         IconButton(onClick = { editingReward = reward }) {
                                             Icon(Icons.Rounded.Edit, contentDescription = "Edit reward", tint = TidyPrimaryText)
                                         }
-                                        IconButton(onClick = { onDeleteReward(reward.id) }) {
+                                        IconButton(onClick = {
+                                            confirmingDeleteTarget = Triple("Reward", reward.title) { onDeleteReward(reward.id) }
+                                        }) {
                                             Icon(Icons.Rounded.Delete, contentDescription = "Delete reward", tint = StatusCoralText)
                                         }
                                     }
@@ -3601,6 +3609,77 @@ fun ParentModeScreen(
         )
     }
 
+    confirmingDeleteTarget?.let { (kind, title, action) ->
+        AlertDialog(
+            onDismissRequest = { confirmingDeleteTarget = null },
+            containerColor = TidyCardWhite,
+            title = { Text("Delete $kind?", fontWeight = FontWeight.Bold) },
+            text = {
+                Text(
+                    "Remove \"$title\" from your household? Past ledger history won't be erased.",
+                    color = TidyTextSecondary
+                )
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        haptics.confirm()
+                        action()
+                        confirmingDeleteTarget = null
+                    },
+                    shape = RoundedCornerShape(12.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = StatusCoralText, contentColor = Color.White),
+                    modifier = Modifier.heightIn(min = 48.dp).testTag("confirm_delete_item_button")
+                ) {
+                    Text("Delete", fontWeight = FontWeight.SemiBold)
+                }
+            },
+            dismissButton = {
+                TextButton(
+                    onClick = { confirmingDeleteTarget = null },
+                    modifier = Modifier.heightIn(min = 48.dp)
+                ) {
+                    Text("Cancel")
+                }
+            }
+        )
+    }
+
+    confirmingPaydayChild?.let { child ->
+        AlertDialog(
+            onDismissRequest = { confirmingPaydayChild = null },
+            containerColor = TidyCardWhite,
+            title = { Text("Pay out ${child.name}?", fontWeight = FontWeight.Bold) },
+            text = {
+                Text(
+                    "This settles ${child.name}'s full ${formatCurrencyPence(child.balancePence, currency)} Available Balance and resets their weekly earnings tracker to ${formatCurrencyPence(0L, currency)}.",
+                    color = TidyTextSecondary
+                )
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        haptics.confirm()
+                        onPaydayPayoutChild(child)
+                        confirmingPaydayChild = null
+                    },
+                    shape = RoundedCornerShape(12.dp),
+                    modifier = Modifier.heightIn(min = 48.dp).testTag("confirm_payday_payout_button")
+                ) {
+                    Text("Pay ${formatCurrencyPence(child.balancePence, currency)}", fontWeight = FontWeight.SemiBold)
+                }
+            },
+            dismissButton = {
+                TextButton(
+                    onClick = { confirmingPaydayChild = null },
+                    modifier = Modifier.heightIn(min = 48.dp)
+                ) {
+                    Text("Cancel")
+                }
+            }
+        )
+    }
+
     val overlayVisible = showAdminTour &&
         !showHouseholdSettingsSheet &&
         !showParentFeedbackSheet &&
@@ -3609,7 +3688,9 @@ fun ParentModeScreen(
         auditingStandardTarget == null &&
         auditingChoreTarget == null &&
         inspectingAuditEvidence == null &&
-        overridingAuditTarget == null
+        overridingAuditTarget == null &&
+        confirmingDeleteTarget == null &&
+        confirmingPaydayChild == null
 
     SpotlightTourOverlay(
         visible = overlayVisible,
