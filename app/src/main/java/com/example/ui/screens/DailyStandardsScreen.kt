@@ -185,6 +185,9 @@ fun DailyStandardsScreen(
     BackHandler { onBack() }
 
     val child = data.activeChild ?: return
+    val ageUi = remember(child.ageModeEnum) {
+        com.example.ui.components.AgeModePresentation.forMode(child.ageModeEnum)
+    }
     val standards = data.activeChildStandards
     val completedCount = standards.count { it.completedToday }
     val allDone = standards.isNotEmpty() && completedCount == standards.size
@@ -265,7 +268,7 @@ fun DailyStandardsScreen(
                 )
             }
             Text(
-                text = "${child.name}'s Daily Standards",
+                text = "${child.name}'s ${ageUi.standardsScreenTitle}",
                 style = MaterialTheme.typography.titleLarge,
                 fontWeight = FontWeight.SemiBold,
                 color = TidyNavyDeep,

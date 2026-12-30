@@ -241,7 +241,6 @@ fun KidPerkProposalSheet(
     var title by remember { mutableStateOf("") }
     var category by remember { mutableStateOf(RewardCategory.TREATS) }
     var note by remember { mutableStateOf("") }
-    val catScroll = rememberScrollState()
     val canSubmit = title.trim().isNotEmpty()
 
     TidySheetDialog(
@@ -261,7 +260,7 @@ fun KidPerkProposalSheet(
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 Text(
-                    text = "Have a cool reward idea, $childName? Send it to your parent — they will check it and choose the final shop price.",
+                    text = "Suggest a reward for your family's shop, $childName — your parent will review it and set the final price.",
                     style = MaterialTheme.typography.bodySmall,
                     color = TidyTextSecondary
                 )

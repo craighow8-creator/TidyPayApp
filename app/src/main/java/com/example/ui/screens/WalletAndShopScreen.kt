@@ -179,7 +179,7 @@ fun iconForRewardKey(key: String, category: RewardCategory): ImageVector {
     }
 }
 
-private val VOUCHER_BRANDS = listOf("PlayStation", "Roblox", "Amazon", "Xbox", "Cinema", "Other")
+private val VOUCHER_BRANDS = listOf("Amazon", "PlayStation", "Xbox", "Nintendo", "Steam", "Roblox", "Apple / Google", "Cinema", "Bank Transfer", "Other")
 
 @Composable
 fun WalletAndShopScreen(

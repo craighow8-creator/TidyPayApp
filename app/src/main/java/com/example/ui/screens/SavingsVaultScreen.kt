@@ -651,16 +651,18 @@ fun SavingsVaultScreen(
                             onClick = { activeToolSheet = SavingsToolSheet.WISHES },
                             testTag = "savings_tool_wishes"
                         )
-                        TidyGroupedDivider(startIndent = 64.dp)
-                        TidyGroupedNavigationRow(
-                            title = "12-Week Growth Preview",
-                            subtitle = "Interest & parent match forecast",
-                            icon = Icons.AutoMirrored.Rounded.TrendingUp,
-                            iconTint = StatusPurpleText,
-                            iconContainerColor = StatusPurpleContainer,
-                            onClick = { activeToolSheet = SavingsToolSheet.GROWTH },
-                            testTag = "savings_tool_growth"
-                        )
+                        if (data.settings.savingsInterestRateBps > 0 || data.settings.parentMatchPercent > 0) {
+                            TidyGroupedDivider(startIndent = 64.dp)
+                            TidyGroupedNavigationRow(
+                                title = "12-Week Growth Preview",
+                                subtitle = "Interest & parent match forecast",
+                                icon = Icons.AutoMirrored.Rounded.TrendingUp,
+                                iconTint = StatusPurpleText,
+                                iconContainerColor = StatusPurpleContainer,
+                                onClick = { activeToolSheet = SavingsToolSheet.GROWTH },
+                                testTag = "savings_tool_growth"
+                            )
+                        }
                         if (sharedGoalVisible) {
                             TidyGroupedDivider(startIndent = 64.dp)
                             TidyGroupedNavigationRow(

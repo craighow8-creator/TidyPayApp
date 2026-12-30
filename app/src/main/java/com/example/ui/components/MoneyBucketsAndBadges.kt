@@ -440,6 +440,7 @@ fun MilestoneBadgesShelf(
     val earnedIds = remember(child, effectiveStreakDays, transactions) {
         BadgeEvaluator.evaluateEarnedBadgeIds(child, effectiveStreakDays, transactions).toSet()
     }
+    var selectedBadge by remember { mutableStateOf<TidyBadge?>(null) }
     Surface(
         modifier = modifier
             .fillMaxWidth()
@@ -497,7 +498,39 @@ fun MilestoneBadgesShelf(
             ) {
                 badges.forEach { badge ->
                     val unlocked = badge.id in earnedIds
-                    BadgeChip(badge = badge, unlocked = unlocked)
+                    BadgeChip(
+                        badge = badge,
+                        unlocked = unlocked,
+                        onClick = {
+                            selectedBadge = if (selectedBadge?.id == badge.id) null else badge
+                        }
+                    )
+                }
+            }
+            selectedBadge?.let { badge ->
+                val isEarned = badge.id in earnedIds
+                Surface(
+                    shape = RoundedCornerShape(12.dp),
+                    color = TidySurfaceSubtle,
+                    border = BorderStroke(1.dp, TidyOutlineSubtle),
+                    modifier = Modifier.fillMaxWidth().testTag("badge_detail_card")
+                ) {
+                    Column(
+                        modifier = Modifier.padding(12.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        Text(
+                            text = "${badge.title} · ${if (isEarned) "Earned" else "Locked"}",
+                            style = MaterialTheme.typography.labelLarge,
+                            fontWeight = FontWeight.SemiBold,
+                            color = if (isEarned) TidyEmeraldOnContainer else TidyNavyDeep
+                        )
+                        Text(
+                            text = badge.description,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = TidyTextSecondary
+                        )
+                    }
                 }
             }
         }
@@ -505,7 +538,11 @@ fun MilestoneBadgesShelf(
 }
 
 @Composable
-private fun BadgeChip(badge: TidyBadge, unlocked: Boolean) {
+private fun BadgeChip(
+    badge: TidyBadge,
+    unlocked: Boolean,
+    onClick: (() -> Unit)? = null
+) {
     val (bg, fg, icon) = if (unlocked) {
         when (badge.tone) {
             BadgeTone.INDIGO -> Triple(StatusPurpleContainer, StatusPurpleText, Icons.Rounded.AutoAwesome)
@@ -525,6 +562,8 @@ private fun BadgeChip(badge: TidyBadge, unlocked: Boolean) {
             width = 1.dp,
             color = if (unlocked) fg.copy(alpha = 0.25f) else TidyOutlineSubtle
         ),
+        onClick = { onClick?.invoke() },
+        enabled = onClick != null,
         modifier = Modifier.testTag("badge_chip_${badge.id}")
     ) {
         Row(

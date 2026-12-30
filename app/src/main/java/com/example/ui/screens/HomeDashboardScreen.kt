@@ -1327,7 +1327,8 @@ fun HomeDashboardScreen(
                         child = activeChild,
                         effectiveStreakDays = data.effectiveStreakFor(activeChild),
                         transactions = data.transactions,
-                        modifier = Modifier.padding(horizontal = 16.dp)
+                        modifier = Modifier.padding(horizontal = 16.dp),
+                        currencySymbol = currency
                     )
                 }
             }
