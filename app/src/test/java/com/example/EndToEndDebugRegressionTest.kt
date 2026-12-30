@@ -17,6 +17,7 @@ import androidx.compose.ui.test.performTextInput
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import com.example.data.BadgeEvaluator
+import com.example.data.ChildAgeMode
 import com.example.data.ChildProfile
 import com.example.data.DeviceRole
 import com.example.data.FamilyInsightsCalculator
@@ -46,11 +47,13 @@ import com.example.data.cloud.toSettlementUpdateMap
 import com.example.data.toDomain
 import com.example.data.toEntity
 import com.example.ui.TidyPayDashboardData
+import com.example.ui.components.AgeModePresentation
 import com.example.ui.components.SharedFamilyGoalCard
 import com.example.ui.screens.CashoutAndVoucherCard
 import com.example.ui.screens.DangerZoneCard
 import com.example.ui.screens.RewardCatalogCard
 import com.example.ui.screens.RewardsShopScreen
+import com.example.ui.theme.TidyPayAppearancePreferences
 import com.example.ui.theme.TidyPayTheme
 import kotlinx.coroutines.runBlocking
 import org.junit.After
@@ -1107,5 +1110,26 @@ class EndToEndDebugRegressionTest {
         val afterBoth = db.dao().getChildById(child.id)!!.toDomain()
         assertEquals(0L, afterBoth.balancePence)
         assertEquals(400L, afterBoth.savedGoalPence)
+    }
+
+    @Test
+    fun ageModePresentation_differentiatesStandardsAndRewardTitles() {
+        val explorer = AgeModePresentation.forMode(ChildAgeMode.EXPLORER)
+        val earner = AgeModePresentation.forMode(ChildAgeMode.EARNER)
+        val teen = AgeModePresentation.forMode(ChildAgeMode.TEEN)
+        assertEquals("Today's Quests", explorer.standardsScreenTitle)
+        assertEquals("Daily Standards", earner.standardsScreenTitle)
+        assertEquals("Daily Routine", teen.standardsScreenTitle)
+        assertTrue(explorer.suggestRewardHeadline != teen.suggestRewardHeadline)
+    }
+
+    @Test
+    fun appearancePreferences_siblingLeaderboardDefaultsOffAndToggles() {
+        TidyPayAppearancePreferences.resetCacheForTesting()
+        assertFalse(TidyPayAppearancePreferences.isShowSiblingLeaderboard(context))
+        TidyPayAppearancePreferences.setShowSiblingLeaderboard(context, true)
+        assertTrue(TidyPayAppearancePreferences.isShowSiblingLeaderboard(context))
+        TidyPayAppearancePreferences.setShowSiblingLeaderboard(context, false)
+        assertFalse(TidyPayAppearancePreferences.isShowSiblingLeaderboard(context))
     }
 }
