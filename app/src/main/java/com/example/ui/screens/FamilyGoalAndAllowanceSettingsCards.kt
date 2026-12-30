@@ -431,14 +431,15 @@ fun AllowancePackSettingsCard(
     onDistributeNow: () -> Unit,
     modifier: Modifier = Modifier,
     onSaveAutoPayday: ((enabled: Boolean, dayOfWeek: Int, hour: Int) -> Unit)? = null,
-    onSetChildCustomAllowance: ((child: ChildProfile, customPenceOrInherit: Long) -> Unit)? = null
+    onSetChildCustomAllowance: ((child: ChildProfile, customPenceOrInherit: Long) -> Unit)? = null,
+    initialExpanded: Boolean = true
 ) {
     val haptics = rememberTidyHaptics()
     val reducedMotion = rememberReducedMotion()
     val focusManager = LocalFocusManager.current
     val currency = settings.currencySymbol
     val currentWeekKey = remember { RolloverCalculator.formatIsoWeekKey() }
-    var expanded by remember { mutableStateOf(true) }
+    var expanded by remember { mutableStateOf(initialExpanded) }
     var enabled by remember(settings.allowanceEnabled) { mutableStateOf(settings.allowanceEnabled) }
     var amountText by remember(settings.weeklyAllowancePence) {
         val defaultPence = if (settings.weeklyAllowancePence > 0L) settings.weeklyAllowancePence else 500L
@@ -492,7 +493,7 @@ fun AllowancePackSettingsCard(
                 subtitle = if (enabled && parsedWeeklyPence > 0L) {
                     "${formatCurrencyPence(parsedWeeklyPence, currency)}/wk · $qualifiedCount/${children.size} ready"
                 } else {
-                    "Auto-pays every Monday respecting Spend / Save / Give splits."
+                    "Auto-pays on your scheduled payday respecting Spend / Save / Give splits."
                 },
                 icon = Icons.Rounded.AutoAwesome,
                 iconTint = TidyEmeraldOnContainer,
@@ -528,7 +529,7 @@ fun AllowancePackSettingsCard(
                                 color = TidyTextPrimary
                             )
                             Text(
-                                text = if (enabled) "Auto-pays every Monday" else "Paused until turned on",
+                                text = if (enabled) "Auto-pays on your scheduled payday" else "Paused until turned on",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = TidyTextMuted
                             )

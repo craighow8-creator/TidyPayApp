@@ -279,7 +279,8 @@ fun ParentAuditLogDialog(
     val afterFile = remember(afterKey, proofVersion) {
         if (afterKey.isBlank()) null else proofStore.getProofFileIfExists(afterKey)
     }
-    val canSubmit = (beforeFile != null && beforeCapturedAtMs > 0L) ||
+    val canSubmit = note.trim().isNotEmpty() ||
+        (beforeFile != null && beforeCapturedAtMs > 0L) ||
         (afterFile != null && afterCapturedAtMs > 0L)
     val isLargeFont = androidx.compose.ui.platform.LocalDensity.current.fontScale >= 1.25f
 
@@ -292,7 +293,7 @@ fun ParentAuditLogDialog(
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 Text(
-                    text = "Capture at least one live timestamped photo (second photo optional) for \"$itemTitle\" ($childName). Voiding removes streak credit and blocks today's unlock until you override it.",
+                    text = "Add a short note (or optional live photo) for \"$itemTitle\" ($childName). Voiding removes streak credit and pauses today's unlock until you override it.",
                     style = MaterialTheme.typography.bodySmall,
                     color = TidyTextSecondary
                 )

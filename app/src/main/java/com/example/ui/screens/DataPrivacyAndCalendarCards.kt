@@ -144,11 +144,12 @@ fun DataAndPrivacyCard(
     onRestoreFromDrive: () -> Unit,
     onExportLocalVault: () -> Unit,
     onImportLocalVault: () -> Unit,
-    cloudSyncActive: Boolean = false
+    cloudSyncActive: Boolean = false,
+    initialExpanded: Boolean = true
 ) {
     val haptics = rememberTidyHaptics()
     val reducedMotion = rememberReducedMotion()
-    var expanded by remember { mutableStateOf(true) }
+    var expanded by remember { mutableStateOf(initialExpanded) }
     var showDriveRestoreConfirm by remember { mutableStateOf(false) }
     var showPrivacyPolicy by remember { mutableStateOf(false) }
 

@@ -651,7 +651,7 @@ fun ParentModeScreen(
                                 modifier = Modifier.size(16.dp)
                             )
                             Text(
-                                text = "Lock",
+                                text = "Child View",
                                 style = MaterialTheme.typography.labelLarge,
                                 fontWeight = FontWeight.SemiBold,
                                 color = TidyNavyDeep,
@@ -1882,7 +1882,13 @@ fun ParentModeScreen(
                         // One-Tap Behaviour Adjustments (Collapsible)
                         item {
                             val targetChild = data.children.firstOrNull { it.id == behaviorTargetChildId } ?: data.children.firstOrNull()
-                            var behaviourExpanded by rememberSaveable { mutableStateOf(data.pendingNotificationCount == 0) }
+                            var behaviourExpanded by rememberSaveable {
+                                mutableStateOf(
+                                    data.pendingChores.isEmpty() &&
+                                        data.pendingRedemptions.isEmpty() &&
+                                        data.pendingPerkProposals.isEmpty()
+                                )
+                            }
                             TidyCard(modifier = Modifier.testTag("parent_quick_behaviour_card")) {
                                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                                     CollapsibleSettingsHeader(
@@ -2070,7 +2076,13 @@ fun ParentModeScreen(
                         // Payday Payouts Card (with Guided Payday Ceremony & Collapsible Per-Child Breakdown)
                         item {
                             val totalDuePence = data.children.sumOf { it.balancePence.coerceAtLeast(0L) }
-                            var showPaydayBreakdown by rememberSaveable { mutableStateOf(data.pendingNotificationCount == 0) }
+                            var showPaydayBreakdown by rememberSaveable {
+                                mutableStateOf(
+                                    data.pendingChores.isEmpty() &&
+                                        data.pendingRedemptions.isEmpty() &&
+                                        data.pendingPerkProposals.isEmpty()
+                                )
+                            }
                             TidyCard(
                                 modifier = Modifier.testTag("parent_payday_payouts_card")
                             ) {

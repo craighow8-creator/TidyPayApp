@@ -163,12 +163,13 @@ fun SmartRemindersCard(
         mutedChildIds: List<String>
     ) -> Unit)? = null,
     onSendTestReminder: () -> Unit = {},
-    onShowMessage: (String) -> Unit
+    onShowMessage: (String) -> Unit,
+    initialExpanded: Boolean = true
 ) {
     val context = LocalContext.current
     val haptics = rememberTidyHaptics()
     val reducedMotion = rememberReducedMotion()
-    var expanded by remember { mutableStateOf(true) }
+    var expanded by remember { mutableStateOf(initialExpanded) }
     var remindersEnabled by remember(settings.remindersEnabled) { mutableStateOf(settings.remindersEnabled) }
     var morningHour by remember(settings.morningReminderHour) { mutableLongStateOf(settings.morningReminderHour.coerceIn(5L, 11L)) }
     var eveningHour by remember(settings.eveningReminderHour) { mutableLongStateOf(settings.eveningReminderHour.coerceIn(15L, 22L)) }

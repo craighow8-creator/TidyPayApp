@@ -273,7 +273,7 @@ internal fun HouseholdSettingsSheet(
             var selectedSettingsCategory by rememberSaveable(initialCategory) { mutableStateOf(initialCategory) }
             val settingsListState = rememberLazyListState()
             var pinExpanded by rememberSaveable(selectedSettingsCategory) {
-                mutableStateOf(selectedSettingsCategory == HouseholdSettingsCategory.MORE)
+                mutableStateOf(false)
             }
             var pendingScrollToPin by remember { mutableStateOf(false) }
             var pendingInviteChildId by remember(autoOpenInviteChildId) {
@@ -281,6 +281,7 @@ internal fun HouseholdSettingsSheet(
             }
             LaunchedEffect(pendingScrollToPin, selectedSettingsCategory) {
                 if (pendingScrollToPin) {
+                    pinExpanded = true
                     val targetIdx = settingsListState.layoutInfo.visibleItemsInfo
                         .firstOrNull { it.key == "settings_change_pin" }?.index
                     if (targetIdx != null) {
@@ -482,11 +483,11 @@ internal fun HouseholdSettingsSheet(
                     }
                 }
 
-                // Budget Cap & Pay Gate appears in Essentials and Money & Rules (once in All)
-                if (showEssentials || showMoney) {
+                // Budget Cap & Pay Gate appears once in Money & Rules (and All)
+                if (showMoney) {
                     item(key = "settings_budget_gate_card") {
                         var budgetExpanded by rememberSaveable(selectedSettingsCategory) {
-                            mutableStateOf(selectedSettingsCategory == HouseholdSettingsCategory.MONEY)
+                            mutableStateOf(false)
                         }
                         TidyCard(modifier = Modifier.testTag("settings_budget_gate_card")) {
                             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -577,7 +578,8 @@ internal fun HouseholdSettingsSheet(
                             onSaveReminders = onSaveReminders,
                             onSaveSmartReminders = onSaveSmartReminders,
                             onSendTestReminder = onSendTestReminder,
-                            onShowMessage = onShowMessage
+                            onShowMessage = onShowMessage,
+                            initialExpanded = false
                         )
                     }
                 }
@@ -591,7 +593,8 @@ internal fun HouseholdSettingsSheet(
                             onSaveAllowance = onSaveAllowancePack,
                             onDistributeNow = onDistributeAllowanceNow,
                             onSaveAutoPayday = onSaveAutoPayday,
-                            onSetChildCustomAllowance = onSetChildCustomWeeklyAllowance
+                            onSetChildCustomAllowance = onSetChildCustomWeeklyAllowance,
+                            initialExpanded = false
                         )
                     }
 
@@ -615,7 +618,7 @@ internal fun HouseholdSettingsSheet(
 
                     item(key = "settings_behaviour_presets") {
                             var presetsExpanded by rememberSaveable(selectedSettingsCategory) {
-                                mutableStateOf(selectedSettingsCategory == HouseholdSettingsCategory.MONEY)
+                                mutableStateOf(false)
                             }
                             TidyCard(modifier = Modifier.testTag("settings_behaviour_presets_card")) {
                             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -968,7 +971,8 @@ internal fun HouseholdSettingsSheet(
                             onRestoreFromDrive = onRestoreFromDrive,
                             onExportLocalVault = onExportLocalVault,
                             onImportLocalVault = onImportLocalVault,
-                            cloudSyncActive = cloudSession.isLinkedToHousehold
+                            cloudSyncActive = cloudSession.isLinkedToHousehold,
+                            initialExpanded = false
                         )
                     }
                 }
