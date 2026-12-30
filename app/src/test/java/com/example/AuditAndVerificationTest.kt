@@ -431,9 +431,11 @@ class AuditAndVerificationTest {
         composeRule.onNodeWithTag("inbox_awaiting_signoff_banner").assertIsDisplayed()
         composeRule.onNodeWithTag("inbox_awaiting_signoff_badge").assertIsDisplayed()
         composeRule.onAllNodesWithText("All caught up").assertCountEquals(0)
-        // Verify redesigned Admin HQ top bar removed helper text and kept Hand Back + View as child
+        // Verify redesigned Admin HQ top bar removed helper text, keeps Lock, and Family houses View as child
         composeRule.onAllNodesWithText("Or long-press avatar").assertCountEquals(0)
         composeRule.onNodeWithTag("exit_parent_mode_button").assertIsDisplayed()
+        composeRule.onNodeWithTag("parent_tab_family").performClick()
+        composeRule.waitForIdle()
         composeRule.onNodeWithTag("admin_view_as_child_button").assertIsDisplayed()
     }
 

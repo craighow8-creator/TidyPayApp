@@ -229,12 +229,12 @@ class DesignArchitecturePolishTest {
         }
         composeTestRule.waitForIdle()
 
-        // 4-tab bar only, no Settings tab, no promo banner
+        // 4-destination standalone Admin bottom bar only (Today, Family, House, Insights)
         composeTestRule.onNodeWithTag("admin_hq_tab_bar").assertIsDisplayed()
         composeTestRule.onNodeWithTag("parent_tab_inbox").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("parent_tab_family").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("parent_tab_house").assertIsDisplayed()
         composeTestRule.onNodeWithTag("parent_tab_insights").assertIsDisplayed()
-        composeTestRule.onNodeWithTag("parent_tab_jobs").assertIsDisplayed()
-        composeTestRule.onNodeWithTag("parent_tab_rewards").assertIsDisplayed()
         composeTestRule.onNodeWithTag("parent_tab_settings").assertDoesNotExist()
         composeTestRule.onNodeWithTag("admin_brand_banner").assertDoesNotExist()
 

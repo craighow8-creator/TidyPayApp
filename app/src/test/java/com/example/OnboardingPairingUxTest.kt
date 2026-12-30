@@ -209,14 +209,7 @@ class OnboardingPairingUxTest {
             }
         }
 
-        // Explicit "View as Maya" action is visible right in Admin HQ header
-        composeRule.onNodeWithTag("admin_view_as_child_button")
-            .assertIsDisplayed()
-            .assertTextContains("View as Maya", substring = true)
-            .performClick()
-        assertEquals("c_maya", viewedChild?.id)
-
-        // Pairing next-step card shows both options
+        // Pairing next-step card shows both options on Today tab
         composeRule.onNodeWithTag("admin_pairing_next_step_card").assertIsDisplayed()
         composeRule.onNodeWithTag("admin_pair_child_phone_button")
             .performScrollTo()
@@ -245,6 +238,15 @@ class OnboardingPairingUxTest {
             .assertTextContains("Keep on this phone", substring = true)
             .performClick()
         assertTrue(dismissed)
+
+        // Explicit "View as Maya" action lives on Family tab
+        composeRule.onNodeWithTag("parent_tab_family").performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("admin_view_as_child_button")
+            .assertIsDisplayed()
+            .assertTextContains("View as Maya", substring = true)
+            .performClick()
+        assertEquals("c_maya", viewedChild?.id)
     }
 
     @Test

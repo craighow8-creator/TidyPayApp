@@ -255,22 +255,27 @@ class AppWideAuditAndLockGateTest {
             }
         }
 
-        // Separated Top App Bar, Child Overview Strip, Session Control Bar, and Tabs with badge pill
+        // Lean Top App Bar + 4 standalone bottom-nav destinations (Today, Family, House, Insights)
         composeRule.onNodeWithTag("admin_top_app_bar").assertIsDisplayed()
-        composeRule.onNodeWithTag("admin_more_actions_button").assertIsDisplayed()
-        composeRule.onNodeWithTag("admin_child_overview_strip").assertIsDisplayed()
-        composeRule.onNodeWithTag("admin_session_control_bar").assertIsDisplayed()
-        composeRule.onNodeWithTag("admin_view_as_child_button").assertIsDisplayed().performClick()
         composeRule.onNodeWithTag("exit_parent_mode_button").assertIsDisplayed().performClick()
-        assertEquals(1, viewAsChildClicks)
+        composeRule.onNodeWithTag("admin_top_settings_button").assertIsDisplayed()
+        composeRule.onNodeWithTag("admin_more_actions_button").assertIsDisplayed()
         assertEquals(1, handBackClicks)
 
-        // Inbox badge renders cleanly without truncating into "Inbox (..."
+        // Today badge renders cleanly on the bottom nav icon
+        composeRule.onNodeWithTag("admin_hq_tab_bar").assertIsDisplayed()
         composeRule.onNodeWithTag("parent_tab_inbox").assertIsDisplayed()
         composeRule.onNodeWithTag("admin_inbox_tab_badge", useUnmergedTree = true).assertIsDisplayed()
+        composeRule.onNodeWithTag("parent_tab_family").assertIsDisplayed()
+        composeRule.onNodeWithTag("parent_tab_house").assertIsDisplayed()
         composeRule.onNodeWithTag("parent_tab_insights").assertIsDisplayed()
-        composeRule.onNodeWithTag("parent_tab_jobs").assertIsDisplayed()
-        composeRule.onNodeWithTag("parent_tab_rewards").assertIsDisplayed()
+
+        // Family tab houses child overview cards and View as [Child]
+        composeRule.onNodeWithTag("parent_tab_family").performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("admin_child_overview_strip").assertIsDisplayed()
+        composeRule.onNodeWithTag("admin_view_as_child_button").assertIsDisplayed().performClick()
+        assertEquals(1, viewAsChildClicks)
     }
 
     @Test

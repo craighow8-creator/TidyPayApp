@@ -478,20 +478,23 @@ class ExampleRobolectricTest {
         composeTestRule.onNodeWithText("Cancel").performClick()
         composeTestRule.waitForIdle()
 
-        // Tab 0 (Inbox) has no sticky bottom creation bar
-        composeTestRule.onNodeWithTag("admin_sticky_action_bar").assertDoesNotExist()
+        // Today tab has no contextual FAB
+        composeTestRule.onNodeWithTag("parent_create_chore_button").assertDoesNotExist()
+        composeTestRule.onNodeWithTag("parent_create_standard_button").assertDoesNotExist()
+        composeTestRule.onNodeWithTag("parent_create_reward_button").assertDoesNotExist()
 
-        // Tab 1 (Jobs & Habits) shows dedicated pinned sticky bottom action bar with New Chore & New Standard
-        composeTestRule.onNodeWithTag("parent_tab_jobs").performClick()
+        // House tab segmented control drives contextual Extended FAB
+        composeTestRule.onNodeWithTag("parent_tab_house").performClick()
         composeTestRule.waitForIdle()
-        composeTestRule.onNodeWithTag("admin_sticky_action_bar").assertIsDisplayed()
-        composeTestRule.onNodeWithTag("parent_create_chore_button").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("house_segment_standards").assertIsDisplayed()
         composeTestRule.onNodeWithTag("parent_create_standard_button").assertIsDisplayed()
 
-        // Tab 2 (Rewards) shows dedicated pinned sticky bottom action bar with Add Reward to Shop
-        composeTestRule.onNodeWithTag("parent_tab_rewards").performClick()
+        composeTestRule.onNodeWithTag("house_segment_chores").performClick()
         composeTestRule.waitForIdle()
-        composeTestRule.onNodeWithTag("admin_sticky_action_bar").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("parent_create_chore_button").assertIsDisplayed()
+
+        composeTestRule.onNodeWithTag("house_segment_rewards").performClick()
+        composeTestRule.waitForIdle()
         composeTestRule.onNodeWithTag("parent_create_reward_button").assertIsDisplayed()
 
         // Settings is consolidated into the overflow menu (no 5th top tab)
@@ -1395,15 +1398,19 @@ class ExampleRobolectricTest {
         }
         composeTestRule.waitForIdle()
 
-        // Switch to Insights tab -> verify KPIs, charts, report card, and sticky Share CTA
+        // Switch to Insights tab -> verify KPIs, charts, report card, and Share CTA
         composeTestRule.onNodeWithTag("parent_tab_insights").performClick()
         composeTestRule.waitForIdle()
         composeTestRule.onNodeWithTag("parent_insights_dashboard").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("admin_hq_scroll_list")
+            .performScrollToNode(androidx.compose.ui.test.hasTestTag("admin_share_weekly_report_button"))
         composeTestRule.onNodeWithTag("admin_share_weekly_report_button").assertIsDisplayed().performClick()
         assertTrue("Expected Share Weekly Report callback to fire", shareTriggered)
 
-        // Switch to Jobs & Habits tab -> open Template Pack Browser -> import selected chores
-        composeTestRule.onNodeWithTag("parent_tab_jobs").performClick()
+        // Switch to House -> Chores segment -> open Template Pack Browser -> import selected chores
+        composeTestRule.onNodeWithTag("parent_tab_house").performClick()
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("house_segment_chores").performClick()
         composeTestRule.waitForIdle()
         composeTestRule.onNodeWithTag("admin_open_chore_packs_button").assertIsDisplayed().performClick()
         composeTestRule.waitForIdle()
@@ -3817,17 +3824,19 @@ class ExampleRobolectricTest {
         val adminHeading = composeTestRule.onNodeWithText("Admin HQ").fetchSemanticsNode()
         assertTrue(adminHeading.config.contains(androidx.compose.ui.semantics.SemanticsProperties.Heading))
 
-        // Scroll horizontal child strip to 8th child with long name
-        composeTestRule.onNodeWithTag("admin_child_overview_strip")
-            .performScrollToNode(androidx.compose.ui.test.hasTestTag("admin_audit_child_c_8"))
-        composeTestRule.onNodeWithTag("admin_audit_child_c_8").assertIsDisplayed()
-
-        // Scroll inbox down to Payday Payouts heading and verify Payday button reachable
+        // Scroll Today down to Payday Payouts heading and verify Payday button reachable
         composeTestRule.onNodeWithTag("admin_hq_scroll_list")
             .performScrollToNode(androidx.compose.ui.test.hasTestTag("start_payday_ceremony_btn"))
         val paydayHeading = composeTestRule.onNodeWithText("Payday Payouts").fetchSemanticsNode()
         assertTrue(paydayHeading.config.contains(androidx.compose.ui.semantics.SemanticsProperties.Heading))
         composeTestRule.onNodeWithTag("start_payday_ceremony_btn").assertIsDisplayed()
+
+        // Switch to Family tab and scroll vertical child list to 8th child with long name
+        composeTestRule.onNodeWithTag("parent_tab_family").performClick()
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("admin_hq_scroll_list")
+            .performScrollToNode(androidx.compose.ui.test.hasTestTag("admin_audit_child_c_8"))
+        composeTestRule.onNodeWithTag("admin_audit_child_c_8").assertIsDisplayed()
     }
 
     @Test

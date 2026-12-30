@@ -213,9 +213,11 @@ class Pass2LargeTextAndParentUxTest {
         composeTestRule.onNodeWithText("Lock").assertIsDisplayed()
         composeTestRule.onNodeWithTag("admin_hq_tab_bar").assertIsDisplayed()
         composeTestRule.onNodeWithTag("parent_tab_inbox").assertIsDisplayed()
-        composeTestRule.onNodeWithTag("parent_tab_insights").performClick()
+        composeTestRule.onNodeWithTag("parent_tab_family").performClick()
         composeTestRule.waitForIdle()
-        composeTestRule.onNodeWithTag("parent_tab_jobs").performClick()
+        composeTestRule.onNodeWithTag("parent_tab_house").performClick()
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("parent_tab_insights").performClick()
         composeTestRule.waitForIdle()
     }
 

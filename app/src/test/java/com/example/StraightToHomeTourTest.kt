@@ -454,38 +454,38 @@ class StraightToHomeTourTest {
             }
         }
 
-        // Step 1: Inbox
+        // Step 1: Today
         composeTestRule.onNodeWithTag("admin_tour_overlay").assertIsDisplayed()
         composeTestRule.onNodeWithTag("admin_tour_step_counter").assertTextEquals("1 of 4")
-        composeTestRule.onNodeWithTag("admin_tour_title").assertTextEquals("Inbox")
+        composeTestRule.onNodeWithTag("admin_tour_title").assertTextEquals("Today")
         composeTestRule.onNodeWithTag("parent_tab_inbox").assertIsSelected()
 
-        // Step 2: Insights
+        // Step 2: Family
         composeTestRule.onNodeWithTag("admin_tour_next_button").performClick()
         composeTestRule.waitForIdle()
         composeTestRule.onNodeWithTag("admin_tour_step_counter").assertTextEquals("2 of 4")
-        composeTestRule.onNodeWithTag("admin_tour_title").assertTextEquals("Insights")
-        composeTestRule.onNodeWithTag("parent_tab_insights").assertIsSelected()
+        composeTestRule.onNodeWithTag("admin_tour_title").assertTextEquals("Family")
+        composeTestRule.onNodeWithTag("parent_tab_family").assertIsSelected()
 
-        // Step 3: Jobs
+        // Step 3: House
         composeTestRule.onNodeWithTag("admin_tour_next_button").performClick()
         composeTestRule.waitForIdle()
         composeTestRule.onNodeWithTag("admin_tour_step_counter").assertTextEquals("3 of 4")
-        composeTestRule.onNodeWithTag("admin_tour_title").assertTextEquals("Jobs")
-        composeTestRule.onNodeWithTag("parent_tab_jobs").assertIsSelected()
+        composeTestRule.onNodeWithTag("admin_tour_title").assertTextEquals("House")
+        composeTestRule.onNodeWithTag("parent_tab_house").assertIsSelected()
 
-        // Step 4: Rewards
+        // Step 4: Insights
         composeTestRule.onNodeWithTag("admin_tour_next_button").performClick()
         composeTestRule.waitForIdle()
         composeTestRule.onNodeWithTag("admin_tour_step_counter").assertTextEquals("4 of 4")
-        composeTestRule.onNodeWithTag("admin_tour_title").assertTextEquals("Rewards")
-        composeTestRule.onNodeWithTag("parent_tab_rewards").assertIsSelected()
+        composeTestRule.onNodeWithTag("admin_tour_title").assertTextEquals("Insights")
+        composeTestRule.onNodeWithTag("parent_tab_insights").assertIsSelected()
 
-        // Back returns to Jobs tab
+        // Back returns to House tab
         composeTestRule.onNodeWithTag("admin_tour_back_button").performClick()
         composeTestRule.waitForIdle()
-        composeTestRule.onNodeWithTag("admin_tour_title").assertTextEquals("Jobs")
-        composeTestRule.onNodeWithTag("parent_tab_jobs").assertIsSelected()
+        composeTestRule.onNodeWithTag("admin_tour_title").assertTextEquals("House")
+        composeTestRule.onNodeWithTag("parent_tab_house").assertIsSelected()
 
         // Skip all persists completion
         composeTestRule.onNodeWithTag("admin_tour_skip_button").performClick()
