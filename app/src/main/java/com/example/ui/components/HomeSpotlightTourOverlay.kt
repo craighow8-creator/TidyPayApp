@@ -154,31 +154,31 @@ enum class AdminTourStep(
     val cornerRadiusDp: Float = 16f,
     val paddingDp: Float = 4f
 ) {
-    INBOX(
+    TODAY(
         tabIdToSelect = 0,
-        title = "Inbox",
-        description = "Approve finished tasks, handle ${TidyTerms.TERM_REWARDS} requests, and clear family updates in one place.",
+        title = "Today",
+        description = "Approve finished tasks, sign off ${TidyTerms.TERM_DAILY_STANDARDS_LOWER}, and clear family updates in one calm feed.",
+        cornerRadiusDp = 16f,
+        paddingDp = 4f
+    ),
+    FAMILY(
+        tabIdToSelect = 1,
+        title = "Family",
+        description = "Check each child's balance, daily audit, screen time, and switch straight to their view.",
+        cornerRadiusDp = 16f,
+        paddingDp = 4f
+    ),
+    HOUSE(
+        tabIdToSelect = 2,
+        title = "House",
+        description = "Configure ${TidyTerms.TERM_DAILY_STANDARDS}, Extra Chores, and the ${TidyTerms.TERM_REWARDS} Shop in one place.",
         cornerRadiusDp = 16f,
         paddingDp = 4f
     ),
     INSIGHTS(
-        tabIdToSelect = 4,
+        tabIdToSelect = 3,
         title = "Insights",
-        description = "Review weekly progress, ${TidyTerms.TERM_STANDARDS_HISTORY}, and care highlights across your household.",
-        cornerRadiusDp = 16f,
-        paddingDp = 4f
-    ),
-    JOBS(
-        tabIdToSelect = 1,
-        title = "Jobs",
-        description = "Create chores, customise ${TidyTerms.TERM_DAILY_STANDARDS}, and keep routines balanced for every child.",
-        cornerRadiusDp = 16f,
-        paddingDp = 4f
-    ),
-    REWARDS(
-        tabIdToSelect = 2,
-        title = TidyTerms.TERM_REWARDS,
-        description = "Manage the family ${TidyTerms.TERM_REWARDS} shop, adjust prices, and add perks as your kids grow.",
+        description = "Review weekly consistency, savings splits, and shareable family reports.",
         cornerRadiusDp = 16f,
         paddingDp = 4f
     );

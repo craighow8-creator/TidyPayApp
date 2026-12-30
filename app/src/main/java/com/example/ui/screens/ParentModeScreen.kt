@@ -45,7 +45,6 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
@@ -70,6 +69,10 @@ import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.material.icons.rounded.Feedback
 import androidx.compose.material.icons.rounded.Gavel
+import androidx.compose.material.icons.rounded.Groups
+import androidx.compose.material.icons.rounded.HomeWork
+import androidx.compose.material.icons.rounded.Inbox
+import androidx.compose.material.icons.rounded.Insights
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.LockOpen
 import androidx.compose.material.icons.rounded.MoreVert
@@ -96,25 +99,30 @@ import com.example.ui.components.AuditFailedPill
 import com.example.ui.components.AuditOverrideAction
 import com.example.ui.components.ParentAuditLogDialog
 import com.example.ui.components.PhotoRequiredPill
+import androidx.compose.material3.Badge
+import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.NavigationBarItemDefaults
+import androidx.compose.material3.NavigationRail
+import androidx.compose.material3.NavigationRailItem
+import androidx.compose.material3.NavigationRailItemDefaults
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.RadioButton
-import androidx.compose.material3.SecondaryScrollableTabRow
-import androidx.compose.material3.SecondaryTabRow
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Tab
-import androidx.compose.material3.TabRowDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.minimumInteractiveComponentSize
@@ -143,6 +151,7 @@ import com.example.R
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardCapitalization
@@ -199,6 +208,8 @@ import com.example.ui.components.TidyCard
 import com.example.ui.components.TidyChipRow
 import com.example.ui.components.TidyEmptyStateCard
 import com.example.ui.components.TidyFilterChip
+import com.example.ui.components.TidyGroupedCard
+import com.example.ui.components.TidyGroupedDivider
 import com.example.ui.components.TidySectionHeader
 import com.example.ui.components.TidySheetDialog
 import com.example.ui.components.TidyTabularDivider
@@ -232,6 +243,7 @@ import com.example.ui.theme.TidyEmerald
 import com.example.ui.theme.TidyEmeraldContainer
 import com.example.ui.theme.TidyEmeraldOnContainer
 import com.example.ui.theme.TidyHairline
+import com.example.ui.theme.TidyNavIndicator
 import com.example.ui.theme.TidyNavyDeep
 import com.example.ui.theme.TidyOutlineSubtle
 import com.example.ui.theme.TidyPillNeutral
@@ -428,7 +440,8 @@ fun ParentModeScreen(
     val currency = data.settings.currencySymbol
     val haptics = rememberTidyHaptics()
     val reducedMotion = rememberReducedMotion()
-    var selectedTab by rememberSaveable { mutableIntStateOf(0) } // 0=Inbox, 4=Insights, 1=Jobs & Habits, 2=Rewards
+    var selectedTab by rememberSaveable { mutableIntStateOf(0) } // 0=Today, 1=Family, 2=House, 3=Insights
+    var selectedHouseSegment by rememberSaveable { mutableIntStateOf(0) } // 0=Standards, 1=Chores, 2=Rewards
     LaunchedEffect(deepLinkInboxTick) {
         if (deepLinkInboxTick > 0) {
             selectedTab = 0
@@ -515,19 +528,57 @@ fun ParentModeScreen(
     }
 
     CompositionLocalProvider(LocalSpotlightTourAnchorRegistry provides adminTourRegistry) {
+    val density = LocalDensity.current
+    val containerWidthDp = with(density) { LocalWindowInfo.current.containerSize.width.toDp() }
+    val useNavigationRail = containerWidthDp >= 600.dp
+    val adminNavDestinations = listOf(
+        Triple(0, "Today", "parent_tab_inbox"),
+        Triple(1, "Family", "parent_tab_family"),
+        Triple(2, "House", "parent_tab_house"),
+        Triple(3, "Insights", "parent_tab_insights")
+    )
+    val activeTabLabel = adminNavDestinations.firstOrNull { it.first == selectedTab }?.second ?: "Today"
+    val renderNavIcon: @Composable (Int, Boolean) -> Unit = { tabId, isSelected ->
+        val badgeCount = if (tabId == 0) data.pendingNotificationCount else 0
+        val iconVec = when (tabId) {
+            0 -> Icons.Rounded.Inbox
+            1 -> Icons.Rounded.Groups
+            2 -> Icons.Rounded.HomeWork
+            else -> Icons.Rounded.Insights
+        }
+        val iconLabel = adminNavDestinations.firstOrNull { it.first == tabId }?.second.orEmpty()
+        if (badgeCount > 0) {
+            BadgedBox(
+                badge = {
+                    Badge(
+                        containerColor = if (isSelected) TidyPrimaryText else StatusAmberContainer,
+                        contentColor = if (isSelected) MaterialTheme.colorScheme.onPrimary else StatusAmberText,
+                        modifier = Modifier.testTag("admin_inbox_tab_badge")
+                    ) {
+                        Text(
+                            text = if (badgeCount > 99) "99+" else badgeCount.toString(),
+                            style = MaterialTheme.typography.labelSmall.tabular(),
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1,
+                            softWrap = false
+                        )
+                    }
+                }
+            ) {
+                Icon(iconVec, contentDescription = iconLabel, modifier = Modifier.size(22.dp))
+            }
+        } else {
+            Icon(iconVec, contentDescription = iconLabel, modifier = Modifier.size(22.dp))
+        }
+    }
+
     Box(modifier = Modifier.fillMaxSize()) {
     Column(
         modifier = Modifier
             .fillMaxSize()
             .background(TidyCanvas)
     ) {
-        // 1. Clean Top App Bar: Title + Household Subtitle + Overflow Menu ONLY (Apple HIG / M3)
-        val viewAsTargetChild = data.activeChild ?: data.children.firstOrNull()
-        var viewAsMenuExpanded by remember { mutableStateOf(false) }
-        var selectedViewAsChildId by remember(data.activeChild?.id, data.children) {
-            mutableStateOf(viewAsTargetChild?.id)
-        }
-        val resolvedViewAsChild = data.children.firstOrNull { it.id == selectedViewAsChildId } ?: viewAsTargetChild
+        // 1. Lean Standalone Top App Bar: Title + Subtitle + Lock + Settings + Overflow
         Surface(
             color = TidyCardWhite,
             shadowElevation = 0.dp,
@@ -542,11 +593,15 @@ fun ParentModeScreen(
                     modifier = Modifier
                         .fillMaxWidth()
                         .heightIn(min = 56.dp)
-                        .padding(start = 16.dp, end = 8.dp, top = 6.dp, bottom = 6.dp)
+                        .padding(start = 16.dp, end = 4.dp, top = 6.dp, bottom = 6.dp)
                         .testTag("admin_top_app_bar"),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Column(modifier = Modifier.weight(1f)) {
+                    Column(
+                        modifier = Modifier
+                            .weight(1f)
+                            .padding(end = 8.dp)
+                    ) {
                         Text(
                             text = "Admin HQ",
                             style = MaterialTheme.typography.titleLarge,
@@ -557,11 +612,60 @@ fun ParentModeScreen(
                             modifier = Modifier.semantics { heading() }
                         )
                         Text(
-                            text = data.settings.familyName.ifBlank { "Family Household" },
+                            text = "${data.settings.familyName.ifBlank { "Family Household" }} · $activeTabLabel",
                             style = MaterialTheme.typography.bodySmall,
                             color = TidyTextSecondary,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                    Surface(
+                        shape = RoundedCornerShape(12.dp),
+                        color = TidySurfaceSubtle,
+                        border = BorderStroke(0.5.dp, TidyOutlineSubtle),
+                        modifier = Modifier
+                            .heightIn(min = 48.dp)
+                            .clip(RoundedCornerShape(12.dp))
+                            .clickable(role = Role.Button) {
+                                haptics.tick()
+                                onExitParentMode()
+                            }
+                            .testTag("exit_parent_mode_button")
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.Lock,
+                                contentDescription = "Lock Admin HQ",
+                                tint = TidyNavyDeep,
+                                modifier = Modifier.size(16.dp)
+                            )
+                            Text(
+                                text = "Lock",
+                                style = MaterialTheme.typography.labelLarge,
+                                fontWeight = FontWeight.SemiBold,
+                                color = TidyNavyDeep,
+                                maxLines = 1,
+                                softWrap = false
+                            )
+                        }
+                    }
+                    IconButton(
+                        onClick = {
+                            haptics.tick()
+                            householdSettingsCategoryName = HouseholdSettingsCategory.ESSENTIALS.name
+                            autoOpenInviteChildId = null
+                            showHouseholdSettingsSheet = true
+                        },
+                        modifier = Modifier.testTag("admin_top_settings_button")
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Settings,
+                            contentDescription = "Household Settings",
+                            tint = TidyNavyDeep
                         )
                     }
                     IconButton(
@@ -582,307 +686,66 @@ fun ParentModeScreen(
             }
         }
 
-        // 4. Zero-Clipping Material 3 Tab Bar: Inbox · Insights · Jobs · Rewards
-        val tabVisualOrder = remember { listOf(0, 4, 1, 2) }
-        val selectedVisualIndex = tabVisualOrder.indexOf(selectedTab).coerceAtLeast(0)
-        val adminTabs = listOf(
-            Triple(0, "Inbox", "parent_tab_inbox"),
-            Triple(4, "Insights", "parent_tab_insights"),
-            Triple(1, "Jobs", "parent_tab_jobs"),
-            Triple(2, com.example.TidyTerms.TERM_REWARDS, "parent_tab_rewards")
-        )
-        val renderAdminTabs: @Composable () -> Unit = {
-            adminTabs.forEach { (tabId, label, tag) ->
-                val isSelected = selectedTab == tabId
-                val badgeCount = if (tabId == 0) data.pendingNotificationCount else 0
-                val anchorKey = when (tabId) {
-                    0 -> AdminTourStep.INBOX.name
-                    4 -> AdminTourStep.INSIGHTS.name
-                    1 -> AdminTourStep.JOBS.name
-                    2 -> AdminTourStep.REWARDS.name
-                    else -> null
-                }
-                Tab(
-                    selected = isSelected,
-                    onClick = {
-                        haptics.tick()
-                        selectedTab = tabId
-                    },
-                    selectedContentColor = TidyPrimaryText,
-                    unselectedContentColor = TidyTextSecondary,
-                    modifier = Modifier
-                        .heightIn(min = 48.dp)
-                        .then(if (anchorKey != null) Modifier.spotlightTourAnchor(anchorKey) else Modifier)
-                        .testTag(tag),
-                    text = {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(6.dp)
-                        ) {
-                            Text(
-                                text = label,
-                                style = MaterialTheme.typography.labelLarge,
-                                fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
-                                maxLines = 1,
-                                softWrap = false
-                            )
-                            if (badgeCount > 0) {
-                                Surface(
-                                    shape = CircleShape,
-                                    color = if (isSelected) TidyPrimaryText else StatusAmberContainer,
-                                    modifier = Modifier.testTag("admin_inbox_tab_badge")
-                                ) {
-                                    Text(
-                                        text = if (badgeCount > 99) "99+" else badgeCount.toString(),
-                                        style = MaterialTheme.typography.labelSmall.tabular(),
-                                        fontWeight = FontWeight.Bold,
-                                        color = if (isSelected) MaterialTheme.colorScheme.onPrimary else StatusAmberText,
-                                        maxLines = 1,
-                                        softWrap = false,
-                                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 1.dp)
-                                    )
-                                }
-                            }
+        Row(
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxWidth()
+        ) {
+            if (useNavigationRail) {
+                NavigationRail(
+                    containerColor = TidyCardWhite,
+                    modifier = Modifier.testTag("admin_hq_tab_bar")
+                ) {
+                    Spacer(modifier = Modifier.height(12.dp))
+                    adminNavDestinations.forEach { (tabId, label, tag) ->
+                        val isSelected = selectedTab == tabId
+                        val anchorKey = when (tabId) {
+                            0 -> AdminTourStep.TODAY.name
+                            1 -> AdminTourStep.FAMILY.name
+                            2 -> AdminTourStep.HOUSE.name
+                            else -> AdminTourStep.INSIGHTS.name
                         }
+                        NavigationRailItem(
+                            selected = isSelected,
+                            onClick = {
+                                haptics.tick()
+                                selectedTab = tabId
+                            },
+                            icon = { renderNavIcon(tabId, isSelected) },
+                            label = {
+                                Text(
+                                    text = label,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            },
+                            colors = NavigationRailItemDefaults.colors(
+                                selectedIconColor = TidyPrimaryText,
+                                selectedTextColor = TidyPrimaryText,
+                                unselectedIconColor = TidyTextMuted,
+                                unselectedTextColor = TidyTextMuted,
+                                indicatorColor = TidyNavIndicator
+                            ),
+                            modifier = Modifier
+                                .spotlightTourAnchor(anchorKey)
+                                .testTag(tag)
+                        )
                     }
+                }
+                Box(
+                    modifier = Modifier
+                        .width(0.5.dp)
+                        .fillMaxHeight()
+                        .background(TidyHairline)
                 )
             }
-        }
-        BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
-            val useScrollableTabs = maxWidth < 400.dp || isLargeFont
-            if (useScrollableTabs) {
-                SecondaryScrollableTabRow(
-                    selectedTabIndex = selectedVisualIndex,
-                    edgePadding = 12.dp,
-                    containerColor = TidyCardWhite,
-                    contentColor = TidyPrimaryText,
-                    indicator = {
-                        TabRowDefaults.SecondaryIndicator(
-                            modifier = Modifier.tabIndicatorOffset(selectedVisualIndex),
-                            height = 2.dp,
-                            color = TidyPrimaryText
-                        )
-                    },
-                    divider = {
-                        HorizontalDivider(thickness = 0.5.dp, color = TidyHairline)
-                    },
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .testTag("admin_hq_tab_bar")
-                ) {
-                    renderAdminTabs()
-                }
-            } else {
-                SecondaryTabRow(
-                    selectedTabIndex = selectedVisualIndex,
-                    containerColor = TidyCardWhite,
-                    contentColor = TidyPrimaryText,
-                    indicator = {
-                        TabRowDefaults.SecondaryIndicator(
-                            modifier = Modifier.tabIndicatorOffset(selectedVisualIndex),
-                            height = 2.dp,
-                            color = TidyPrimaryText
-                        )
-                    },
-                    divider = {
-                        HorizontalDivider(thickness = 0.5.dp, color = TidyHairline)
-                    },
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .testTag("admin_hq_tab_bar")
-                ) {
-                    renderAdminTabs()
-                }
-            }
-        }
-
-        // Pinned Session Control Bar accessible across all 4 Admin HQ tabs
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .background(TidyCanvas)
-                .padding(horizontal = 16.dp, vertical = 8.dp),
-            contentAlignment = Alignment.Center
-        ) {
-            Surface(
-                shape = RoundedCornerShape(14.dp),
-                color = TidyCardWhite,
-                border = BorderStroke(0.5.dp, TidyOutlineSubtle),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .widthIn(max = 620.dp)
-                    .testTag("admin_session_control_bar")
-            ) {
-                BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
-                    val stackSessionControls = maxWidth < 320.dp || isLargeFont
-                    val lockLabel = if (isExtraLargeFont) "Lock" else "Hand Back"
-                    val viewAsAction: @Composable (Modifier) -> Unit = { m ->
-                        if (resolvedViewAsChild != null) {
-                            Box(modifier = m) {
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    Row(
-                                        modifier = Modifier
-                                            .weight(1f)
-                                            .heightIn(min = 48.dp)
-                                            .clickable(
-                                                role = Role.Button,
-                                                onClickLabel = "Switch to ${resolvedViewAsChild.name} and lock Admin HQ"
-                                            ) {
-                                                haptics.tick()
-                                                onViewAsChild(resolvedViewAsChild)
-                                            }
-                                            .padding(horizontal = 10.dp, vertical = 10.dp)
-                                            .testTag("admin_view_as_child_button"),
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.Center
-                                    ) {
-                                        Icon(
-                                            imageVector = Icons.Rounded.Visibility,
-                                            contentDescription = null,
-                                            tint = TidyPrimaryText,
-                                            modifier = Modifier.size(16.dp)
-                                        )
-                                        Spacer(Modifier.width(6.dp))
-                                        Text(
-                                            text = "View as ${resolvedViewAsChild.name}",
-                                            color = TidyPrimaryText,
-                                            style = MaterialTheme.typography.labelLarge,
-                                            fontWeight = FontWeight.SemiBold,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis
-                                        )
-                                    }
-                                    if (data.children.size > 1) {
-                                        IconButton(
-                                            onClick = { viewAsMenuExpanded = true },
-                                            modifier = Modifier
-                                                .size(48.dp)
-                                                .testTag("admin_view_as_child_picker")
-                                        ) {
-                                            Icon(
-                                                imageVector = Icons.Rounded.ExpandMore,
-                                                contentDescription = "Choose child to view as",
-                                                tint = TidyPrimaryText,
-                                                modifier = Modifier.size(18.dp)
-                                            )
-                                        }
-                                        DropdownMenu(
-                                            expanded = viewAsMenuExpanded,
-                                            onDismissRequest = { viewAsMenuExpanded = false }
-                                        ) {
-                                            data.children.forEach { childOption ->
-                                                DropdownMenuItem(
-                                                    text = { Text("View as ${childOption.name}") },
-                                                    onClick = {
-                                                        viewAsMenuExpanded = false
-                                                        selectedViewAsChildId = childOption.id
-                                                        onViewAsChild(childOption)
-                                                    }
-                                                )
-                                            }
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                    }
-                    if (stackSessionControls) {
-                        Column(modifier = Modifier.fillMaxWidth()) {
-                            if (resolvedViewAsChild != null) {
-                                viewAsAction(Modifier.fillMaxWidth())
-                                HorizontalDivider(thickness = 0.5.dp, color = TidyHairline)
-                            }
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .heightIn(min = 48.dp)
-                                    .clickable(role = Role.Button) {
-                                        haptics.tick()
-                                        onExitParentMode()
-                                    }
-                                    .padding(horizontal = 12.dp, vertical = 10.dp)
-                                    .testTag("exit_parent_mode_button"),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.Center
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Rounded.Lock,
-                                    contentDescription = null,
-                                    tint = TidyNavyDeep,
-                                    modifier = Modifier.size(16.dp)
-                                )
-                                Spacer(Modifier.width(6.dp))
-                                Text(
-                                    text = lockLabel,
-                                    color = TidyNavyDeep,
-                                    style = MaterialTheme.typography.labelLarge,
-                                    fontWeight = FontWeight.SemiBold,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                            }
-                        }
-                    } else {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(IntrinsicSize.Min),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            if (resolvedViewAsChild != null) {
-                                viewAsAction(Modifier.weight(1f))
-                                Box(
-                                    modifier = Modifier
-                                        .width(0.5.dp)
-                                        .fillMaxHeight()
-                                        .padding(vertical = 8.dp)
-                                        .background(TidyHairline)
-                                )
-                            }
-                            Row(
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .heightIn(min = 48.dp)
-                                    .clickable(role = Role.Button) {
-                                        haptics.tick()
-                                        onExitParentMode()
-                                    }
-                                    .padding(horizontal = 10.dp, vertical = 10.dp)
-                                    .testTag("exit_parent_mode_button"),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.Center
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Rounded.Lock,
-                                    contentDescription = null,
-                                    tint = TidyNavyDeep,
-                                    modifier = Modifier.size(16.dp)
-                                )
-                                Spacer(Modifier.width(6.dp))
-                                Text(
-                                    text = lockLabel,
-                                    color = TidyNavyDeep,
-                                    style = MaterialTheme.typography.labelLarge,
-                                    fontWeight = FontWeight.SemiBold,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                            }
-                        }
-                    }
-                }
-            }
-        }
-
-        val hasStickyBottomBar = selectedTab in listOf(1, 2, 4)
 
         Box(
             modifier = Modifier
                 .weight(1f)
-                .fillMaxWidth(),
+                .fillMaxSize(),
             contentAlignment = Alignment.TopCenter
         ) {
             AnimatedContent(
@@ -891,7 +754,7 @@ fun ParentModeScreen(
                     if (reducedMotion) {
                         fadeIn(snap()) togetherWith fadeOut(snap())
                     } else {
-                        val forward = tabVisualOrder.indexOf(targetState) >= tabVisualOrder.indexOf(initialState)
+                        val forward = targetState >= initialState
                         val enter = slideInHorizontally(
                             animationSpec = tween(TidyTokens.MotionStandardMs)
                         ) { width -> if (forward) width / 16 else -width / 16 } + fadeIn(tween(TidyTokens.MotionStandardMs))
@@ -903,7 +766,6 @@ fun ParentModeScreen(
                 },
                 label = "admin_hq_tab_transition"
             ) { activeTab ->
-                val tabHasStickyBar = activeTab in 1..4
                 val navBarBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
                 LazyColumn(
                     modifier = Modifier
@@ -914,103 +776,13 @@ fun ParentModeScreen(
                         start = 16.dp,
                         end = 16.dp,
                         top = 16.dp,
-                        bottom = if (tabHasStickyBar) 36.dp else navBarBottom + 56.dp
+                        bottom = if (activeTab == 2) 96.dp else if (useNavigationRail) navBarBottom + 32.dp else 32.dp
                     ),
                     verticalArrangement = Arrangement.spacedBy(16.dp)
                 ) {
                     when (activeTab) {
-                    // ==================== TAB 0: INBOX + BEHAVIOUR + PAYDAY ====================
+                    // ==================== TAB 0: TODAY (TRIAGE, QUICK LOG & PAYDAY) ====================
                     0 -> {
-                        // Cleanly Separated Child Selector & Overview Strip + Grouped Session Control Bar
-                        // Placed inside Inbox scroll container so pinned chrome stays lean (~104dp) and
-                        // content gets 75%+ of the screen on compact devices and large font scales.
-                        item(key = "admin_overview_and_session_controls") {
-                            Column(
-                                modifier = Modifier.fillMaxWidth(),
-                                verticalArrangement = Arrangement.spacedBy(8.dp)
-                            ) {
-                                if (data.children.isNotEmpty()) {
-                                    val childStripState = rememberLazyListState()
-                                    LazyRow(
-                                        state = childStripState,
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .tidyHorizontalEdgeFade(
-                                                showStartFade = childStripState.canScrollBackward,
-                                                showEndFade = childStripState.canScrollForward
-                                            )
-                                            .testTag("admin_child_overview_strip"),
-                                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                                    ) {
-                                        items(data.children, key = { it.id }) { child ->
-                                            val childStds = data.standards.filter { it.childId == child.id }
-                                            val doneStds = childStds.count { it.completedToday }
-                                            val awaitingSignOff = childStds.count { it.completedToday && !it.verifiedByParent && !it.isAuditFailedForDate(data.todayIsoDate) }
-                                            val streakDays = data.effectiveStreakFor(child)
-                                            val interactionSource = remember { MutableInteractionSource() }
-                                            Surface(
-                                                shape = RoundedCornerShape(TidyTokens.SubCardRadius),
-                                                color = TidyCardWhite,
-                                                border = BorderStroke(0.5.dp, TidyOutlineSubtle),
-                                                modifier = Modifier
-                                                    .tidyPressScale(interactionSource)
-                                                    .clip(RoundedCornerShape(TidyTokens.SubCardRadius))
-                                                    .clickable(
-                                                        interactionSource = interactionSource,
-                                                        indication = LocalIndication.current,
-                                                        role = Role.Button
-                                                    ) {
-                                                        haptics.tick()
-                                                        auditingChildId = child.id
-                                                    }
-                                                    .testTag("admin_audit_child_${child.id}")
-                                            ) {
-                                                Row(
-                                                    modifier = Modifier
-                                                        .heightIn(min = 52.dp)
-                                                        .padding(horizontal = 12.dp, vertical = 8.dp),
-                                                    verticalAlignment = Alignment.CenterVertically
-                                                ) {
-                                                    ChildAvatarCircle(
-                                                        initial = child.displayInitial,
-                                                        colorHex = child.avatarColorHex,
-                                                        size = 34.dp,
-                                                        childId = child.id
-                                                    )
-                                                    Spacer(modifier = Modifier.width(8.dp))
-                                                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                                        Text(
-                                                            text = child.name,
-                                                            style = MaterialTheme.typography.labelLarge,
-                                                            color = TidyNavyDeep,
-                                                            fontWeight = FontWeight.SemiBold,
-                                                            maxLines = 1,
-                                                            overflow = TextOverflow.Ellipsis
-                                                        )
-                                                        Text(
-                                                            text = "${formatCurrencyPence(child.balancePence, currency)} · ${streakDays}d · $doneStds/${childStds.size}",
-                                                            style = MaterialTheme.typography.labelSmall.tabular(),
-                                                            color = TidyTextSecondary,
-                                                            maxLines = 1
-                                                        )
-                                                        if (awaitingSignOff > 0) {
-                                                            Text(
-                                                                text = "Awaiting Sign-Off ($awaitingSignOff)",
-                                                                style = MaterialTheme.typography.labelSmall.tabular(),
-                                                                fontWeight = FontWeight.SemiBold,
-                                                                color = StatusAmberText,
-                                                                maxLines = 1
-                                                            )
-                                                        }
-                                                    }
-                                                }
-                                            }
-                                        }
-                                    }
-                                }
-                            }
-                        }
-
                         item(key = "inbox_quick_actions_row") {
                             val comfortScroll = rememberScrollState()
                             Row(
@@ -2416,20 +2188,190 @@ fun ParentModeScreen(
                         item { Spacer(modifier = Modifier.height(12.dp)) }
                     }
 
-                    // ==================== TAB 1: JOBS & DAILY STANDARDS SETUP ====================
+                    // ==================== TAB 1: FAMILY (CHILDREN, SCREEN TIME & FAIRNESS) ====================
                     1 -> {
-                        item {
-                            TemplatePackBannerCard(
-                                title = "Starter Chore Packs",
-                                subtitle = "Import age-matched chore sets (4–16) with smart deduplication",
-                                ctaLabel = "Browse Packs",
-                                onClick = { templatePackSheetMode = TemplatePackMode.CHORES },
-                                testTag = "admin_open_chore_packs_button"
-                            )
+                        item(key = "family_header") {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                TidySectionHeader(
+                                    title = "Children (${data.children.size})",
+                                    modifier = Modifier.weight(1f)
+                                )
+                                TextButton(
+                                    onClick = {
+                                        haptics.tick()
+                                        showAddChild = true
+                                    },
+                                    modifier = Modifier
+                                        .heightIn(min = 48.dp)
+                                        .testTag("family_add_child_button")
+                                ) {
+                                    Icon(Icons.Rounded.Add, contentDescription = null, tint = TidyPrimaryText, modifier = Modifier.size(18.dp))
+                                    Spacer(Modifier.width(4.dp))
+                                    Text("Add Child", color = TidyPrimaryText, fontWeight = FontWeight.SemiBold)
+                                }
+                            }
+                        }
+
+                        if (data.children.isEmpty()) {
+                            item(key = "family_empty") {
+                                TidyEmptyStateCard(
+                                    title = "No children added yet",
+                                    subtitle = "Add your first child profile to start tracking ${com.example.TidyTerms.TERM_DAILY_STANDARDS_LOWER} and pocket money.",
+                                    icon = Icons.Rounded.Groups,
+                                    iconTint = TidyPrimaryText,
+                                    iconContainerColor = StatusPurpleContainer,
+                                    actionLabel = "Add Child",
+                                    onActionClick = { showAddChild = true }
+                                )
+                            }
+                        } else {
+                            item(key = "family_children_list") {
+                                val primaryChildId = (data.activeChild ?: data.children.firstOrNull())?.id
+                                Column(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .testTag("admin_child_overview_strip"),
+                                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                                ) {
+                                    data.children.forEach { child ->
+                                        val childStds = data.standards.filter { it.childId == child.id }
+                                        val doneStds = childStds.count { it.completedToday }
+                                        val awaitingSignOff = childStds.count {
+                                            it.completedToday && !it.verifiedByParent && !it.isAuditFailedForDate(data.todayIsoDate)
+                                        }
+                                        val streakDays = data.effectiveStreakFor(child)
+                                        val viewAsTag = if (child.id == primaryChildId) {
+                                            "admin_view_as_child_button"
+                                        } else {
+                                            "admin_view_as_child_${child.id}"
+                                        }
+                                        TidyGroupedCard(
+                                            contentPadding = PaddingValues(16.dp),
+                                            modifier = Modifier.testTag("admin_audit_child_${child.id}")
+                                        ) {
+                                            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                                                Row(
+                                                    modifier = Modifier
+                                                        .fillMaxWidth()
+                                                        .clickable(role = Role.Button) {
+                                                            haptics.tick()
+                                                            auditingChildId = child.id
+                                                        },
+                                                    verticalAlignment = Alignment.CenterVertically,
+                                                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                                                ) {
+                                                    ChildAvatarCircle(
+                                                        initial = child.displayInitial,
+                                                        colorHex = child.avatarColorHex,
+                                                        size = 44.dp,
+                                                        childId = child.id
+                                                    )
+                                                    Column(
+                                                        modifier = Modifier.weight(1f),
+                                                        verticalArrangement = Arrangement.spacedBy(2.dp)
+                                                    ) {
+                                                        Text(
+                                                            text = child.name,
+                                                            style = MaterialTheme.typography.titleMedium,
+                                                            fontWeight = FontWeight.Bold,
+                                                            color = TidyNavyDeep,
+                                                            maxLines = 1,
+                                                            overflow = TextOverflow.Ellipsis
+                                                        )
+                                                        Text(
+                                                            text = "Wallet ${formatCurrencyPence(child.balancePence, currency)} · Saved ${formatCurrencyPence(child.savedGoalPence, currency)}",
+                                                            style = MaterialTheme.typography.bodySmall.tabular(),
+                                                            color = TidyTextSecondary
+                                                        )
+                                                        Text(
+                                                            text = "${streakDays}d streak · $doneStds/${childStds.size} ${com.example.TidyTerms.TERM_STANDARDS_LOWER}",
+                                                            style = MaterialTheme.typography.labelSmall.tabular(),
+                                                            color = TidyTextMuted
+                                                        )
+                                                    }
+                                                }
+                                                if (awaitingSignOff > 0 || child.isSickFrozenToday(data.todayIsoDate) || child.isGroundedActive() || child.allowancePaused) {
+                                                    FlowRow(
+                                                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                                                    ) {
+                                                        if (awaitingSignOff > 0) {
+                                                            StatusPill(
+                                                                label = "Awaiting Sign-Off ($awaitingSignOff)",
+                                                                containerColor = StatusAmberContainer,
+                                                                contentColor = StatusAmberText
+                                                            )
+                                                        }
+                                                        if (child.isSickFrozenToday(data.todayIsoDate)) {
+                                                            StatusPill("Sick Freeze", StatusSkyContainer, StatusSkyText)
+                                                        }
+                                                        if (child.isGroundedActive()) {
+                                                            StatusPill("Grounded", StatusCoralContainer, StatusCoralText)
+                                                        }
+                                                        if (child.allowancePaused) {
+                                                            StatusPill("Allowance Paused", StatusPurpleContainer, StatusPurpleText)
+                                                        }
+                                                    }
+                                                }
+                                                FlowRow(
+                                                    modifier = Modifier.fillMaxWidth(),
+                                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                                                ) {
+                                                    OutlinedButton(
+                                                        onClick = {
+                                                            haptics.tick()
+                                                            auditingChildId = child.id
+                                                        },
+                                                        shape = RoundedCornerShape(12.dp),
+                                                        modifier = Modifier.heightIn(min = 48.dp)
+                                                    ) {
+                                                        Text("Audit & Details", fontWeight = FontWeight.SemiBold)
+                                                    }
+                                                    Button(
+                                                        onClick = {
+                                                            haptics.tick()
+                                                            onViewAsChild(child)
+                                                        },
+                                                        shape = RoundedCornerShape(12.dp),
+                                                        colors = ButtonDefaults.buttonColors(
+                                                            containerColor = MaterialTheme.colorScheme.primary,
+                                                            contentColor = MaterialTheme.colorScheme.onPrimary
+                                                        ),
+                                                        modifier = Modifier
+                                                            .heightIn(min = 48.dp)
+                                                            .testTag(viewAsTag)
+                                                    ) {
+                                                        Icon(Icons.Rounded.Visibility, contentDescription = null, modifier = Modifier.size(16.dp))
+                                                        Spacer(Modifier.width(6.dp))
+                                                        Text("View as ${child.name}", fontWeight = FontWeight.SemiBold)
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+
+                            item(key = "family_screen_time_bank") {
+                                ParentScreenTimeBankCard(
+                                    children = data.children,
+                                    onAdjustMinutes = onAdjustChildScreenTime,
+                                    onStartSession = onStartScreenTimeSession,
+                                    onPauseSession = onPauseScreenTimeSession,
+                                    onResumeSession = onResumeScreenTimeSession,
+                                    onEndSession = onEndScreenTimeSession,
+                                    onSessionExpired = onCompleteExpiredScreenSession
+                                )
+                            }
                         }
 
                         if (data.children.size >= 2) {
-                            item {
+                            item(key = "family_sibling_fairness") {
                                 SiblingFairnessCard(
                                     children = data.children,
                                     chores = data.chores,
@@ -2439,6 +2381,74 @@ fun ParentModeScreen(
                                     onAutoBalance = onAutoBalanceChores
                                 )
                             }
+                        }
+                    }
+
+                    // ==================== TAB 2: HOUSE (STANDARDS | CHORES | REWARDS) ====================
+                    2 -> {
+                        item(key = "house_segmented_bar") {
+                            Surface(
+                                shape = RoundedCornerShape(14.dp),
+                                color = TidySurfaceSubtle,
+                                border = BorderStroke(0.5.dp, TidyTintBorder),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .testTag("house_segment_bar")
+                            ) {
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(4.dp),
+                                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                ) {
+                                    listOf(
+                                        Triple(0, "Standards", "house_segment_standards"),
+                                        Triple(1, "Chores", "house_segment_chores"),
+                                        Triple(2, com.example.TidyTerms.TERM_REWARDS, "house_segment_rewards")
+                                    ).forEach { (segId, label, segTag) ->
+                                        val isSegSelected = selectedHouseSegment == segId
+                                        Surface(
+                                            shape = RoundedCornerShape(10.dp),
+                                            color = if (isSegSelected) TidyCardWhite else Color.Transparent,
+                                            shadowElevation = 0.dp,
+                                            modifier = Modifier
+                                                .weight(1f)
+                                                .heightIn(min = 48.dp)
+                                                .clip(RoundedCornerShape(10.dp))
+                                                .clickable(role = Role.Tab) {
+                                                    haptics.tick()
+                                                    selectedHouseSegment = segId
+                                                }
+                                                .testTag(segTag)
+                                        ) {
+                                            Box(
+                                                contentAlignment = Alignment.Center,
+                                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 10.dp)
+                                            ) {
+                                                Text(
+                                                    text = label,
+                                                    style = MaterialTheme.typography.labelLarge,
+                                                    fontWeight = if (isSegSelected) FontWeight.SemiBold else FontWeight.Medium,
+                                                    color = if (isSegSelected) TidyNavyDeep else TidyTextSecondary,
+                                                    maxLines = 1,
+                                                    overflow = TextOverflow.Ellipsis
+                                                )
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+
+                        if (selectedHouseSegment == 1) {
+                        item {
+                            TemplatePackBannerCard(
+                                title = "Starter Chore Packs",
+                                subtitle = "Import age-matched chore sets (4–16) with smart deduplication",
+                                ctaLabel = "Browse Packs",
+                                onClick = { templatePackSheetMode = TemplatePackMode.CHORES },
+                                testTag = "admin_open_chore_packs_button"
+                            )
                         }
 
                         // Scheduled Chores: collapse quietly with clean whitespace when empty (excludes unapproved kid proposals)
@@ -2613,7 +2623,21 @@ fun ParentModeScreen(
                             }
                         }
 
+                        if (regularChores.isEmpty()) {
+                            item {
+                                TidyEmptyStateCard(
+                                    title = "No chores added yet",
+                                    subtitle = "Tap New Chore below to post an extra paid job for your household.",
+                                    icon = Icons.Rounded.TaskAlt,
+                                    iconTint = TidyPrimaryText,
+                                    iconContainerColor = StatusPurpleContainer
+                                )
+                            }
+                        }
+                        }
+
                         // Daily Standards: grouped by child so the child's name is NEVER repeated on every row
+                        if (selectedHouseSegment == 0) {
                         if (groupedStandards.isNotEmpty()) {
                             item {
                                 Row(
@@ -2781,35 +2805,20 @@ fun ParentModeScreen(
                             }
                         }
 
-                        if (data.chores.isEmpty() && groupedStandards.isEmpty()) {
+                        if (groupedStandards.isEmpty()) {
                             item {
                                 TidyEmptyStateCard(
-                                    title = "No chores or ${com.example.TidyTerms.TERM_DAILY_STANDARDS_LOWER} yet",
-                                    subtitle = "Use the buttons below to add your first paid chore or ${com.example.TidyTerms.TERM_DAILY_STANDARD_LOWER}.",
+                                    title = "No ${com.example.TidyTerms.TERM_DAILY_STANDARDS_LOWER} yet",
+                                    subtitle = "Tap New Standard below to build a calm morning, after-school, or evening routine.",
                                     icon = Icons.Rounded.TaskAlt,
                                     iconTint = TidyPrimaryText,
                                     iconContainerColor = StatusPurpleContainer
                                 )
                             }
                         }
-                    }
-
-                    // ==================== TAB 2: REWARD SHOP ====================
-                    2 -> {
-                        if (data.children.isNotEmpty()) {
-                            item {
-                                ParentScreenTimeBankCard(
-                                    children = data.children,
-                                    onAdjustMinutes = onAdjustChildScreenTime,
-                                    onStartSession = onStartScreenTimeSession,
-                                    onPauseSession = onPauseScreenTimeSession,
-                                    onResumeSession = onResumeScreenTimeSession,
-                                    onEndSession = onEndScreenTimeSession,
-                                    onSessionExpired = onCompleteExpiredScreenSession
-                                )
-                            }
                         }
 
+                        if (selectedHouseSegment == 2) {
                         item {
                             TemplatePackBannerCard(
                                 title = com.example.TidyTerms.TERM_STARTER_REWARDS,
@@ -2854,12 +2863,11 @@ fun ParentModeScreen(
                                 }
                             }
                         }
+                        }
                     }
 
-                    // Settings moved into dedicated overflow-menu Household Settings native sheet (zero tab duplication & zero promo banner)
-
-                    // ==================== TAB 4: PARENT INSIGHTS & WEEKLY REPORT ====================
-                    4 -> {
+                    // ==================== TAB 3: PARENT INSIGHTS & WEEKLY REPORT ====================
+                    3 -> {
                         item {
                             ParentInsightsDashboardSection(
                                 data = data,
@@ -2904,179 +2912,109 @@ fun ParentModeScreen(
                                 onPinParentWidget = onPinParentWidget
                             )
                         }
+                        item(key = "insights_share_report") {
+                            Button(
+                                onClick = { onShareWeeklyReport(insightsChildFilterId) },
+                                shape = RoundedCornerShape(16.dp),
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = MaterialTheme.colorScheme.primary,
+                                    contentColor = MaterialTheme.colorScheme.onPrimary
+                                ),
+                                elevation = ButtonDefaults.buttonElevation(defaultElevation = 0.dp, pressedElevation = 0.dp),
+                                contentPadding = PaddingValues(horizontal = 20.dp, vertical = 14.dp),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .heightIn(min = 50.dp)
+                                    .testTag("admin_share_weekly_report_button")
+                            ) {
+                                Icon(Icons.Rounded.Share, contentDescription = null, modifier = Modifier.size(18.dp))
+                                Spacer(modifier = Modifier.width(8.dp))
+                                Text("Share Weekly Report", fontWeight = FontWeight.Bold)
+                            }
+                        }
                     }
                 }
             }
             }
+
+            // Contextual Material 3 Extended FAB on House tab only
+            androidx.compose.animation.AnimatedVisibility(
+                visible = selectedTab == 2,
+                enter = fadeIn(tween(140)),
+                exit = fadeOut(tween(120)),
+                modifier = Modifier
+                    .align(Alignment.BottomEnd)
+                    .padding(16.dp)
+            ) {
+                val (fabLabel, fabTag, fabAction) = when (selectedHouseSegment) {
+                    0 -> Triple("New Standard", "parent_create_standard_button") { showCreateStandard = true }
+                    1 -> Triple("New Chore", "parent_create_chore_button") { showCreateChore = true }
+                    else -> Triple("Add ${com.example.TidyTerms.TERM_REWARD}", "parent_create_reward_button") { showCreateReward = true }
+                }
+                ExtendedFloatingActionButton(
+                    onClick = {
+                        haptics.tick()
+                        fabAction()
+                    },
+                    containerColor = MaterialTheme.colorScheme.primary,
+                    contentColor = MaterialTheme.colorScheme.onPrimary,
+                    icon = { Icon(Icons.Rounded.Add, contentDescription = null, modifier = Modifier.size(20.dp)) },
+                    text = { Text(fabLabel, fontWeight = FontWeight.SemiBold) },
+                    modifier = Modifier.testTag(fabTag)
+                )
+            }
+        }
         }
 
-        // Dedicated Sticky Bottom Action Bar separated cleanly from the scrolling card container
-        AnimatedVisibility(
-            visible = hasStickyBottomBar,
-            enter = slideInVertically(
-                animationSpec = spring(dampingRatio = 0.84f, stiffness = Spring.StiffnessMediumLow)
-            ) { it } + fadeIn(tween(180)),
-            exit = slideOutVertically(animationSpec = tween(160)) { it } + fadeOut(tween(140))
-        ) {
+        // Dedicated Standalone Admin Bottom Navigation Bar (phones < 600dp)
+        if (!useNavigationRail) {
             Surface(
                 color = TidyCardWhite,
                 shadowElevation = 0.dp,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .testTag("admin_sticky_action_bar")
+                modifier = Modifier.fillMaxWidth()
             ) {
                 Column(modifier = Modifier.fillMaxWidth()) {
-                    HorizontalDivider(thickness = 0.5.dp, color = TidyHairline)
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .navigationBarsPadding()
-                            .padding(horizontal = 16.dp, vertical = 12.dp),
-                        contentAlignment = Alignment.Center
+                    HorizontalDivider(color = TidyHairline, thickness = 0.5.dp)
+                    NavigationBar(
+                        containerColor = Color.Transparent,
+                        tonalElevation = 0.dp,
+                        modifier = Modifier.testTag("admin_hq_tab_bar")
                     ) {
-                        AnimatedContent(
-                            targetState = selectedTab,
-                            transitionSpec = {
-                                if (reducedMotion) {
-                                    fadeIn(tween(80)) togetherWith fadeOut(tween(60))
-                                } else {
-                                    fadeIn(tween(160)) togetherWith fadeOut(tween(120))
-                                }
-                            },
-                            label = "admin_sticky_bar_content"
-                        ) { barTab ->
-                            when (barTab) {
-                                1 -> BoxWithConstraints(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .widthIn(max = 620.dp)
-                                ) {
-                                    val stackStickyActions = maxWidth < 340.dp || isLargeFont
-                                    if (stackStickyActions) {
-                                        Column(
-                                            modifier = Modifier.fillMaxWidth(),
-                                            verticalArrangement = Arrangement.spacedBy(8.dp)
-                                        ) {
-                                            Button(
-                                                onClick = { showCreateChore = true },
-                                                shape = RoundedCornerShape(TidyTokens.ButtonRadius),
-                                                colors = ButtonDefaults.buttonColors(
-                                                    containerColor = MaterialTheme.colorScheme.primary,
-                                                    contentColor = MaterialTheme.colorScheme.onPrimary
-                                                ),
-                                                elevation = ButtonDefaults.buttonElevation(defaultElevation = 0.dp, pressedElevation = 0.dp),
-                                                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
-                                                modifier = Modifier
-                                                    .fillMaxWidth()
-                                                    .heightIn(min = 48.dp)
-                                                    .testTag("parent_create_chore_button")
-                                            ) {
-                                                Icon(Icons.Rounded.Add, contentDescription = null, modifier = Modifier.size(18.dp))
-                                                Spacer(modifier = Modifier.width(6.dp))
-                                                Text("New Chore", fontWeight = FontWeight.SemiBold)
-                                            }
-                                            Button(
-                                                onClick = { showCreateStandard = true },
-                                                shape = RoundedCornerShape(TidyTokens.ButtonRadius),
-                                                colors = ButtonDefaults.buttonColors(
-                                                    containerColor = TidySurfaceSubtle,
-                                                    contentColor = TidyPrimaryText
-                                                ),
-                                                elevation = ButtonDefaults.buttonElevation(defaultElevation = 0.dp, pressedElevation = 0.dp),
-                                                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
-                                                modifier = Modifier
-                                                    .fillMaxWidth()
-                                                    .heightIn(min = 48.dp)
-                                                    .testTag("parent_create_standard_button")
-                                            ) {
-                                                Icon(Icons.Rounded.Add, contentDescription = null, tint = TidyPrimaryText, modifier = Modifier.size(18.dp))
-                                                Spacer(modifier = Modifier.width(6.dp))
-                                                Text("New Standard", color = TidyPrimaryText, fontWeight = FontWeight.SemiBold)
-                                            }
-                                        }
-                                    } else {
-                                        Row(
-                                            modifier = Modifier.fillMaxWidth(),
-                                            horizontalArrangement = Arrangement.spacedBy(12.dp)
-                                        ) {
-                                            Button(
-                                                onClick = { showCreateChore = true },
-                                                shape = RoundedCornerShape(TidyTokens.ButtonRadius),
-                                                colors = ButtonDefaults.buttonColors(
-                                                    containerColor = MaterialTheme.colorScheme.primary,
-                                                    contentColor = MaterialTheme.colorScheme.onPrimary
-                                                ),
-                                                elevation = ButtonDefaults.buttonElevation(defaultElevation = 0.dp, pressedElevation = 0.dp),
-                                                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 12.dp),
-                                                modifier = Modifier
-                                                    .weight(1f)
-                                                    .heightIn(min = 48.dp)
-                                                    .testTag("parent_create_chore_button")
-                                            ) {
-                                                Icon(Icons.Rounded.Add, contentDescription = null, modifier = Modifier.size(18.dp))
-                                                Spacer(modifier = Modifier.width(6.dp))
-                                                Text("New Chore", fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                            }
-                                            Button(
-                                                onClick = { showCreateStandard = true },
-                                                shape = RoundedCornerShape(TidyTokens.ButtonRadius),
-                                                colors = ButtonDefaults.buttonColors(
-                                                    containerColor = TidySurfaceSubtle,
-                                                    contentColor = TidyPrimaryText
-                                                ),
-                                                elevation = ButtonDefaults.buttonElevation(defaultElevation = 0.dp, pressedElevation = 0.dp),
-                                                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 12.dp),
-                                                modifier = Modifier
-                                                    .weight(1f)
-                                                    .heightIn(min = 48.dp)
-                                                    .testTag("parent_create_standard_button")
-                                            ) {
-                                                Icon(Icons.Rounded.Add, contentDescription = null, tint = TidyPrimaryText, modifier = Modifier.size(18.dp))
-                                                Spacer(modifier = Modifier.width(6.dp))
-                                                Text("New Standard", color = TidyPrimaryText, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                            }
-                                        }
-                                    }
-                                }
-                                2 -> Button(
-                                    onClick = { showCreateReward = true },
-                                    shape = RoundedCornerShape(16.dp),
-                                    colors = ButtonDefaults.buttonColors(
-                                        containerColor = MaterialTheme.colorScheme.primary,
-                                        contentColor = MaterialTheme.colorScheme.onPrimary
-                                    ),
-                                    elevation = ButtonDefaults.buttonElevation(defaultElevation = 0.dp, pressedElevation = 0.dp),
-                                    contentPadding = PaddingValues(horizontal = 20.dp, vertical = 14.dp),
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .widthIn(max = 620.dp)
-                                        .heightIn(min = 50.dp)
-                                        .testTag("parent_create_reward_button")
-                                ) {
-                                    Icon(Icons.Rounded.Add, contentDescription = null, modifier = Modifier.size(18.dp))
-                                    Spacer(modifier = Modifier.width(8.dp))
-                                    Text(com.example.TidyTerms.TERM_ADD_REWARD_TO_SHOP, fontWeight = FontWeight.SemiBold)
-                                }
-                                4 -> Button(
-                                    onClick = { onShareWeeklyReport(insightsChildFilterId) },
-                                    shape = RoundedCornerShape(16.dp),
-                                    colors = ButtonDefaults.buttonColors(
-                                        containerColor = MaterialTheme.colorScheme.primary,
-                                        contentColor = MaterialTheme.colorScheme.onPrimary
-                                    ),
-                                    elevation = ButtonDefaults.buttonElevation(defaultElevation = 0.dp, pressedElevation = 0.dp),
-                                    contentPadding = PaddingValues(horizontal = 20.dp, vertical = 14.dp),
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .widthIn(max = 620.dp)
-                                        .heightIn(min = 50.dp)
-                                        .testTag("admin_share_weekly_report_button")
-                                ) {
-                                    Icon(Icons.Rounded.Share, contentDescription = null, modifier = Modifier.size(18.dp))
-                                    Spacer(modifier = Modifier.width(8.dp))
-                                    Text("Share Weekly Report", fontWeight = FontWeight.Bold)
-                                }
+                        adminNavDestinations.forEach { (tabId, label, tag) ->
+                            val isSelected = selectedTab == tabId
+                            val anchorKey = when (tabId) {
+                                0 -> AdminTourStep.TODAY.name
+                                1 -> AdminTourStep.FAMILY.name
+                                2 -> AdminTourStep.HOUSE.name
+                                else -> AdminTourStep.INSIGHTS.name
                             }
+                            NavigationBarItem(
+                                selected = isSelected,
+                                onClick = {
+                                    haptics.tick()
+                                    selectedTab = tabId
+                                },
+                                icon = { renderNavIcon(tabId, isSelected) },
+                                label = {
+                                    Text(
+                                        text = label,
+                                        style = MaterialTheme.typography.labelMedium,
+                                        fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                },
+                                colors = NavigationBarItemDefaults.colors(
+                                    selectedIconColor = TidyPrimaryText,
+                                    selectedTextColor = TidyPrimaryText,
+                                    unselectedIconColor = TidyTextMuted,
+                                    unselectedTextColor = TidyTextMuted,
+                                    indicatorColor = TidyNavIndicator
+                                ),
+                                modifier = Modifier
+                                    .spotlightTourAnchor(anchorKey)
+                                    .testTag(tag)
+                            )
                         }
                     }
                 }
@@ -3147,6 +3085,10 @@ fun ParentModeScreen(
                 onAuditChoreFailure = { chore ->
                     auditingChildId = null
                     auditingChoreTarget = chore
+                },
+                onViewAsChild = {
+                    auditingChildId = null
+                    onViewAsChild(child)
                 },
                 onDismiss = { auditingChildId = null }
             )
