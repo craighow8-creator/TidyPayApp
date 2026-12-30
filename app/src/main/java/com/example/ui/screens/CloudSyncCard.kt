@@ -42,6 +42,7 @@ import androidx.compose.material.icons.rounded.QrCode2
 import androidx.compose.material.icons.rounded.QrCodeScanner
 import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.Sync
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -130,7 +131,8 @@ fun CloudSyncSettingsCard(
     initialInviteDialogOpen: Boolean = false,
     initialInviteRole: String = "parent",
     initialInviteChildId: String = "",
-    onInviteDialogDismissed: () -> Unit = {}
+    onInviteDialogDismissed: () -> Unit = {},
+    onRevokeMember: ((uid: String) -> Unit)? = null
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -141,6 +143,7 @@ fun CloudSyncSettingsCard(
     var signingIn by remember { mutableStateOf(false) }
     var showInviteDialog by remember(initialInviteDialogOpen) { mutableStateOf(initialInviteDialogOpen) }
     var showJoinDialog by remember { mutableStateOf(false) }
+    var confirmingRevokeMember by remember { mutableStateOf<com.example.data.cloud.CloudMemberInfo?>(null) }
     LaunchedEffect(initialInviteDialogOpen) {
         if (initialInviteDialogOpen) {
             showInviteDialog = true
@@ -464,6 +467,64 @@ fun CloudSyncSettingsCard(
                             )
                         }
 
+                        if (cloudSession.members.isNotEmpty()) {
+                            Surface(
+                                shape = RoundedCornerShape(14.dp),
+                                color = TidySurfaceSubtle,
+                                modifier = Modifier.fillMaxWidth().testTag("cloud_members_list")
+                            ) {
+                                Column(
+                                    modifier = Modifier.padding(12.dp),
+                                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    Text(
+                                        text = "Household Devices (${cloudSession.members.size})",
+                                        style = MaterialTheme.typography.labelLarge,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = TidyNavyDeep
+                                    )
+                                    cloudSession.members.forEachIndexed { idx, member ->
+                                        if (idx > 0) HorizontalDivider(color = TidyOutlineSubtle.copy(alpha = 0.6f))
+                                        val isSelf = member.uid == cloudSession.uid
+                                        val linkedChildName = children.firstOrNull { it.id == member.linkedChildId }?.name
+                                        val memberLabel = when {
+                                            member.role == "child" && !linkedChildName.isNullOrBlank() -> "$linkedChildName's Device"
+                                            member.displayName.isNotBlank() -> member.displayName
+                                            member.role == "child" -> "Child Device"
+                                            else -> "Parent Device"
+                                        }
+                                        Row(
+                                            modifier = Modifier.fillMaxWidth(),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                        ) {
+                                            Column(modifier = Modifier.weight(1f)) {
+                                                Text(
+                                                    text = if (isSelf) "$memberLabel (You)" else memberLabel,
+                                                    style = MaterialTheme.typography.bodySmall,
+                                                    fontWeight = FontWeight.SemiBold,
+                                                    color = TidyNavyDeep
+                                                )
+                                                Text(
+                                                    text = if (member.role == "child") "Child" else "Parent",
+                                                    style = MaterialTheme.typography.labelSmall,
+                                                    color = TidyTextSecondary
+                                                )
+                                            }
+                                            if (cloudSession.isHouseholdOwner && !isSelf && onRevokeMember != null) {
+                                                TextButton(
+                                                    onClick = { confirmingRevokeMember = member },
+                                                    modifier = Modifier.heightIn(min = 48.dp).testTag("revoke_cloud_member_${member.uid}")
+                                                ) {
+                                                    Text("Remove", color = StatusCoralText, fontWeight = FontWeight.SemiBold)
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+
                         if (stackControls) {
                             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                 Button(
@@ -589,6 +650,45 @@ fun CloudSyncSettingsCard(
                 }
             }
         }
+    }
+
+    confirmingRevokeMember?.let { member ->
+        val linkedChildName = children.firstOrNull { it.id == member.linkedChildId }?.name
+        val label = member.displayName.ifBlank {
+            if (!linkedChildName.isNullOrBlank()) "$linkedChildName's Device" else "this device"
+        }
+        AlertDialog(
+            onDismissRequest = { confirmingRevokeMember = null },
+            containerColor = TidyCardWhite,
+            title = { Text("Remove device?", fontWeight = FontWeight.Bold) },
+            text = {
+                Text(
+                    "Disconnect $label from your Cloud Sync household? It will stop syncing immediately.",
+                    color = TidyTextSecondary
+                )
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        onRevokeMember?.invoke(member.uid)
+                        confirmingRevokeMember = null
+                    },
+                    shape = RoundedCornerShape(12.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = StatusCoralText, contentColor = Color.White),
+                    modifier = Modifier.heightIn(min = 48.dp).testTag("confirm_revoke_cloud_member_button")
+                ) {
+                    Text("Remove", fontWeight = FontWeight.SemiBold)
+                }
+            },
+            dismissButton = {
+                TextButton(
+                    onClick = { confirmingRevokeMember = null },
+                    modifier = Modifier.heightIn(min = 48.dp)
+                ) {
+                    Text("Cancel")
+                }
+            }
+        )
     }
 
     if (showInviteDialog && cloudSession.isLinkedToHousehold) {
@@ -1247,7 +1347,11 @@ private fun JoinHouseholdDialog(
     onJoin: (code: String) -> Unit,
     onDismiss: () -> Unit
 ) {
+    val context = LocalContext.current
     var codeInput by remember { mutableStateOf("") }
+    var scanningQr by remember { mutableStateOf(false) }
+    var scanFeedback by remember { mutableStateOf<String?>(null) }
+    var scanError by remember { mutableStateOf<String?>(null) }
     val normalizedToken = InviteTokenPolicy.normalizeInviteInput(codeInput)
     val isTokenValid = InviteTokenPolicy.isAcceptableRedeemToken(normalizedToken)
 
@@ -1268,10 +1372,47 @@ private fun JoinHouseholdDialog(
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text(
-                    text = "Paste the invite link or token from the other parent's Admin HQ → Devices & Sync.",
+                    text = "Scan the QR invite or paste the invite link from the other parent's Admin HQ → Devices & Sync.",
                     style = MaterialTheme.typography.bodySmall,
                     color = TidyTextSecondary
                 )
+                Button(
+                    onClick = {
+                        scanError = null
+                        scanFeedback = null
+                        scanningQr = true
+                        InviteQrScanner.launchQrScan(
+                            context = context,
+                            onTokenScanned = { scanned ->
+                                scanningQr = false
+                                codeInput = InviteTokenPolicy.normalizeInviteInput(scanned)
+                                scanFeedback = "QR invite scanned. Tap Join Household below."
+                            },
+                            onCancelled = { scanningQr = false },
+                            onError = { message ->
+                                scanningQr = false
+                                if (message.isNotBlank()) scanError = message
+                            }
+                        )
+                    },
+                    enabled = !scanningQr && !isBusy,
+                    shape = RoundedCornerShape(16.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = MaterialTheme.colorScheme.primary,
+                        contentColor = MaterialTheme.colorScheme.onPrimary
+                    ),
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("join_household_scan_qr_button")
+                ) {
+                    Icon(Icons.Rounded.QrCodeScanner, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(8.dp))
+                    Text(if (scanningQr) "Opening QR scanner…" else "Scan QR Code", fontWeight = FontWeight.SemiBold)
+                }
+                scanFeedback?.let { msg ->
+                    Text(msg, style = MaterialTheme.typography.labelMedium, color = TidyEmeraldOnContainer)
+                }
+                scanError?.let { msg ->
+                    Text(msg, style = MaterialTheme.typography.labelMedium, color = StatusCoralText)
+                }
                 OutlinedTextField(
                     value = codeInput,
                     onValueChange = { raw -> codeInput = InviteTokenPolicy.normalizeInviteInput(raw) },
@@ -1411,7 +1552,7 @@ fun DisconnectedChildDeviceScreen(
                         Icon(Icons.Rounded.Key, contentDescription = null, modifier = Modifier.size(18.dp))
                         Spacer(modifier = Modifier.width(8.dp))
                         Text(
-                            text = "Re-Link with 6-Digit Code",
+                            text = "Re-Link Device",
                             fontWeight = FontWeight.SemiBold,
                             textAlign = TextAlign.Center
                         )

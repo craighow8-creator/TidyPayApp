@@ -330,6 +330,7 @@ fun ParentModeScreen(
     onSyncCloudNow: () -> Unit = {},
     onCreateCloudInvite: (role: String, childId: String, childName: String) -> Unit = { _, _, _ -> },
     onRevokeCloudInvite: (code: String) -> Unit = {},
+    onRevokeCloudMember: ((uid: String) -> Unit)? = null,
     onJoinCloudWithCode: (code: String) -> Unit = {},
     onSignOutCloud: (androidx.credentials.CredentialManager) -> Unit = {},
     // School Calendar & INSET Days
@@ -3497,6 +3498,7 @@ fun ParentModeScreen(
             onSyncCloudNow = onSyncCloudNow,
             onCreateCloudInvite = onCreateCloudInvite,
             onRevokeCloudInvite = onRevokeCloudInvite,
+            onRevokeCloudMember = onRevokeCloudMember,
             onJoinCloudWithCode = onJoinCloudWithCode,
             onSignOutCloud = onSignOutCloud,
             initialCategory = householdSettingsInitialCategory,

@@ -3486,6 +3486,17 @@ class TidyPayViewModel(
         }
     }
 
+    fun revokeCloudMember(targetUid: String) {
+        val engine = cloudSyncEngine ?: return
+        viewModelScope.launch(Dispatchers.IO) {
+            engine.revokeHouseholdMember(targetUid)
+                .onSuccess { _snackbarMessage.value = "Device removed from household." }
+                .onFailure { e ->
+                    _snackbarMessage.value = mapFriendlyCloudSyncError(e, "Could not remove that device.")
+                }
+        }
+    }
+
     fun redeemCloudInvite(rawCode: String) {
         val engine = cloudSyncEngine ?: return
         viewModelScope.launch(Dispatchers.IO) {

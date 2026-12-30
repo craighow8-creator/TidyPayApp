@@ -679,6 +679,35 @@ class CloudHouseholdSyncEngine(
         }
     }
 
+    suspend fun revokeHouseholdMember(targetUid: String): Result<Unit> {
+        val state = _sessionState.value
+        val hid = state.householdId
+        if (!state.isSignedIn || hid.isBlank()) {
+            return Result.failure(IllegalStateException("Not linked to a Cloud Sync household."))
+        }
+        if (!state.isHouseholdOwner) {
+            return Result.failure(IllegalStateException("Only the household owner can remove devices."))
+        }
+        if (targetUid.isBlank() || targetUid == state.uid) {
+            return Result.failure(IllegalStateException("You cannot remove your own owner device here."))
+        }
+        return try {
+            db.collection("households").document(hid).collection("members").document(targetUid).delete().await()
+            _sessionState.update { it.copy(statusMessage = "Device removed from household.") }
+            Result.success(Unit)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            handleFirestoreError(e, OperationType.DELETE, "households/$hid/members/$targetUid")
+            Result.failure(
+                IllegalStateException(
+                    mapFriendlyCloudSyncError(e, "Could not remove that device."),
+                    e
+                )
+            )
+        }
+    }
+
     suspend fun revokeInviteCode(code: String): Result<Unit> {
         val normalized = InviteTokenPolicy.normalizeInviteInput(code)
         if (!InviteTokenPolicy.isAcceptableRedeemToken(normalized)) return Result.success(Unit)
@@ -915,15 +944,22 @@ class CloudHouseholdSyncEngine(
             if (err != null) { handleListenerError(err, "${hhRef.path}/members"); return@addSnapshotListener }
             val docs = snap?.documents.orEmpty()
             remoteMemberRolesByUid.clear()
-            docs.forEach { doc ->
-                val memberRole = doc.getString("role").orEmpty()
+            val memberInfos = docs.map { doc ->
+                val memberRole = doc.getString("role").orEmpty().ifBlank { "parent" }
                 val memberChildId = doc.getString("linkedChildId").orEmpty()
-                if (doc.id.isNotBlank() && memberRole.isNotBlank()) {
+                val memberDisplayName = doc.getString("displayName").orEmpty()
+                if (doc.id.isNotBlank()) {
                     remoteMemberRolesByUid[doc.id] = memberRole to memberChildId
                 }
+                CloudMemberInfo(
+                    uid = doc.id,
+                    role = memberRole,
+                    linkedChildId = memberChildId,
+                    displayName = memberDisplayName
+                )
             }
             membersSnapshotLoaded = true
-            _sessionState.update { it.copy(memberCount = docs.size) }
+            _sessionState.update { it.copy(memberCount = docs.size, members = memberInfos) }
             if (isParentRole) {
                 scope.launch { settlePendingChildTransactionsIfReady(householdId, uid) }
             }
@@ -2251,6 +2287,7 @@ class CloudHouseholdSyncEngine(
                                 householdName = "",
                                 isHouseholdOwner = false,
                                 memberCount = 0,
+                                members = emptyList(),
                                 activeInvite = null,
                                 syncStatus = CloudSyncStatus.LOCAL_ONLY,
                                 statusMessage = null
@@ -3230,6 +3267,7 @@ class CloudHouseholdSyncEngine(
                 linkedChildId = "",
                 isHouseholdOwner = false,
                 memberCount = 0,
+                members = emptyList(),
                 activeInvite = null,
                 isBusy = false,
                 migrationProgress = null,

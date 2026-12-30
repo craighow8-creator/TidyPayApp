@@ -219,6 +219,13 @@ fun validateInviteDocumentForRedemption(
     return InviteValidationOutcome.Valid(invite)
 }
 
+data class CloudMemberInfo(
+    val uid: String = "",
+    val role: String = "parent",
+    val linkedChildId: String = "",
+    val displayName: String = ""
+)
+
 data class CloudSessionState(
     val isSignedIn: Boolean = false,
     val uid: String = "",
@@ -233,6 +240,7 @@ data class CloudSessionState(
     val pendingWritesCount: Int = 0,
     val lastSyncedEpochMs: Long = 0L,
     val memberCount: Int = 0,
+    val members: List<CloudMemberInfo> = emptyList(),
     val activeInvite: CloudInvite? = null,
     val statusMessage: String? = null,
     val isBusy: Boolean = false,

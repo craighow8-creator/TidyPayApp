@@ -250,6 +250,7 @@ internal fun AdminHqHost(
                 viewModel.createCloudInvite(role, childId, childName)
             },
             onRevokeCloudInvite = { code -> viewModel.revokeCloudInvite(code) },
+            onRevokeCloudMember = { uid -> viewModel.revokeCloudMember(uid) },
             onJoinCloudWithCode = { code -> viewModel.redeemCloudInvite(code) },
             onSignOutCloud = { cm -> viewModel.signOutCloud(cm) },
             onSelectSchoolCalendarRegion = { regionId -> viewModel.selectSchoolCalendarRegion(regionId) },
