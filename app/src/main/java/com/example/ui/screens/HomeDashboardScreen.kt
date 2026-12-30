@@ -112,7 +112,10 @@ import androidx.compose.ui.unit.sp
 import com.example.data.AppealStatus
 import com.example.data.BehaviorNotice
 import com.example.data.BucketSplitCalculator
+import androidx.compose.ui.platform.LocalContext
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.data.ChildAgeMode
+import com.example.ui.theme.TidyPayAppearancePreferences
 import com.example.data.ChildProfile
 import com.example.data.ChoreJob
 import com.example.data.ChoreStatus
@@ -252,6 +255,10 @@ fun HomeDashboardScreen(
     onStandardProofAttached: ((DailyStandard, String) -> Unit)? = null
 ) {
     val activeChild = data.activeChild ?: return
+    val homeContext = LocalContext.current
+    val showSiblingLeaderboard by TidyPayAppearancePreferences
+        .observeShowSiblingLeaderboard(homeContext)
+        .collectAsStateWithLifecycle()
     val ageUi = remember(activeChild.ageModeEnum) { AgeModePresentation.forMode(activeChild.ageModeEnum) }
     val currency = data.settings.currencySymbol
     val standards = data.activeChildStandards
@@ -1567,8 +1574,8 @@ fun HomeDashboardScreen(
                 }
             }
 
-            // 6) Sibling Rivalry · Jobs Race Card & Fair Turn Spinner (when 2+ children)
-            if (data.children.size >= 2) {
+            // 6) Opt-in Sibling Leaderboard & Fair Turn Spinner (hidden for Teens)
+            if (data.children.size >= 2 && showSiblingLeaderboard) {
                 item(key = "home_sibling_rivalry") {
                     Spacer(modifier = Modifier.height(16.dp))
                     SiblingRivalryCard(
@@ -1577,6 +1584,8 @@ fun HomeDashboardScreen(
                         currencySymbol = currency
                     )
                 }
+            }
+            if (data.children.size >= 2 && activeChild.ageModeEnum != ChildAgeMode.TEEN) {
                 item(key = "home_fair_spinner") {
                     Spacer(modifier = Modifier.height(12.dp))
                     Surface(

@@ -53,6 +53,7 @@ object TidyPayAppearancePreferences {
     internal const val KEY_ADMIN_HQ_TUTORIAL_DISMISSED = "admin_hq_tutorial_dismissed"
     internal const val KEY_PAIRING_CARD_DISMISSED = "pairing_card_dismissed"
     internal const val KEY_PAIRING_NEXT_STEP_PENDING = "pairing_next_step_pending"
+    internal const val KEY_SHOW_SIBLING_LEADERBOARD = "show_sibling_leaderboard"
     private const val LEGACY_KEY_HOME_TOUR_COMPLETED = "home_tour_completed"
     private const val LEGACY_KEY_ADMIN_TOUR_COMPLETED = "admin_tour_completed"
 
@@ -73,6 +74,9 @@ object TidyPayAppearancePreferences {
 
     @Volatile
     private var cachedPairingNextStepPendingFlow: MutableStateFlow<Boolean>? = null
+
+    @Volatile
+    private var cachedShowSiblingLeaderboardFlow: MutableStateFlow<Boolean>? = null
 
     fun observe(context: Context): StateFlow<ThemeMode> {
         val existing = cachedFlow
@@ -315,6 +319,33 @@ object TidyPayAppearancePreferences {
         }
     }
 
+    fun observeShowSiblingLeaderboard(context: Context): StateFlow<Boolean> {
+        val existing = cachedShowSiblingLeaderboardFlow
+        if (existing != null) return existing.asStateFlow()
+        synchronized(this) {
+            val doubleChecked = cachedShowSiblingLeaderboardFlow
+            if (doubleChecked != null) return doubleChecked.asStateFlow()
+            val prefs = context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            val initial = prefs.getBoolean(KEY_SHOW_SIBLING_LEADERBOARD, false)
+            return MutableStateFlow(initial).also { cachedShowSiblingLeaderboardFlow = it }.asStateFlow()
+        }
+    }
+
+    fun isShowSiblingLeaderboard(context: Context): Boolean = observeShowSiblingLeaderboard(context).value
+
+    fun setShowSiblingLeaderboard(context: Context, show: Boolean) {
+        val prefs = context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        prefs.edit().putBoolean(KEY_SHOW_SIBLING_LEADERBOARD, show).apply()
+        val flow = cachedShowSiblingLeaderboardFlow
+        if (flow != null) {
+            flow.value = show
+        } else {
+            synchronized(this) {
+                cachedShowSiblingLeaderboardFlow = MutableStateFlow(show)
+            }
+        }
+    }
+
     /**
      * Resets the in-memory cached flows (used by unit tests between cases).
      */
@@ -326,6 +357,7 @@ object TidyPayAppearancePreferences {
             cachedAdminTourFlow = null
             cachedPairingCardDismissedFlow = null
             cachedPairingNextStepPendingFlow = null
+            cachedShowSiblingLeaderboardFlow = null
         }
     }
 }

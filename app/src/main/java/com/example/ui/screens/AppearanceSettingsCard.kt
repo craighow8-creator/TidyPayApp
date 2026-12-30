@@ -37,6 +37,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.R
 import com.example.ui.components.TidyCard
 import com.example.ui.components.TidySectionHeader
+import com.example.ui.components.TidySwitch
 import com.example.ui.components.rememberTidyHaptics
 import com.example.ui.theme.StatusPurpleContainer
 import com.example.ui.theme.StatusPurpleText
@@ -58,6 +59,7 @@ fun AppearanceSettingsCard(
     val context = LocalContext.current
     val haptics = rememberTidyHaptics()
     val currentMode by TidyPayAppearancePreferences.observe(context).collectAsStateWithLifecycle()
+    val showLeaderboard by TidyPayAppearancePreferences.observeShowSiblingLeaderboard(context).collectAsStateWithLifecycle()
 
     TidyCard(
         modifier = modifier.testTag("appearance_settings_card")
@@ -123,6 +125,35 @@ fun AppearanceSettingsCard(
                         modifier = Modifier.weight(1f)
                     )
                 }
+            }
+
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = "Family Jobs Leaderboard",
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                    Text(
+                        text = "Show a weekly sibling earnings board on Home",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = TidyTextSecondary
+                    )
+                }
+                TidySwitch(
+                    checked = showLeaderboard,
+                    onCheckedChange = { next ->
+                        haptics.tick()
+                        TidyPayAppearancePreferences.setShowSiblingLeaderboard(context, next)
+                    },
+                    modifier = Modifier.testTag("appearance_sibling_leaderboard_switch")
+                )
             }
         }
     }

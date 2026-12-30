@@ -626,33 +626,6 @@ fun EarnMoneyScreen(
     }
 }
 
-@Composable
-private fun CategoryFilterPill(
-    label: String,
-    selected: Boolean,
-    onClick: () -> Unit,
-    tag: String
-) {
-    Surface(
-        shape = CircleShape,
-        color = if (selected) TidyNavIndicator else TidyCardWhite,
-        border = BorderStroke(1.dp, if (selected) TidyPrimaryText.copy(alpha = 0.4f) else TidyOutlineSubtle),
-        modifier = Modifier
-            .minimumInteractiveComponentSize()
-            .clip(CircleShape)
-            .clickable { onClick() }
-            .testTag(tag)
-    ) {
-        Text(
-            text = label,
-            style = MaterialTheme.typography.labelLarge,
-            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-            color = if (selected) TidyNavyDeep else TidyTextSecondary,
-            modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp)
-        )
-    }
-}
-
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun ChoreJobCard(

@@ -1842,6 +1842,9 @@ class TidyPayViewModel(
                 requireParentSignOffOnly = isCloudChild
             )
                 .onSuccess { capRes ->
+                    if (!isCloudChild && !alreadyDoneToday) {
+                        triggerCelebration("All Daily Standards Complete!", isGold = true)
+                    }
                     _snackbarMessage.value = when {
                         isCloudChild ->
                             "All today's Daily Standards marked done — sent to Admin HQ for parent sign-off!"

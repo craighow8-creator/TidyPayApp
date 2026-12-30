@@ -4442,11 +4442,11 @@ internal fun buildPostInviteJoinSettings(
         val keepRecovery = priorSettings?.hasRecoveryCode == true
         FamilySettings(
             familyName = householdName.ifBlank { priorSettings?.familyName ?: "My Family" },
-            parentPin = if (keepLegacyPin) priorSettings!!.parentPin else "",
-            pinHash = if (keepHashedPin) priorSettings!!.pinHash else "",
-            pinSalt = if (keepHashedPin) priorSettings!!.pinSalt else "",
-            recoveryCodeHash = if (keepRecovery) priorSettings!!.recoveryCodeHash else "",
-            recoveryCodeSalt = if (keepRecovery) priorSettings!!.recoveryCodeSalt else "",
+            parentPin = if (keepLegacyPin) priorSettings?.parentPin.orEmpty() else "",
+            pinHash = if (keepHashedPin) priorSettings.pinHash else "",
+            pinSalt = if (keepHashedPin) priorSettings.pinSalt else "",
+            recoveryCodeHash = if (keepRecovery) priorSettings.recoveryCodeHash else "",
+            recoveryCodeSalt = if (keepRecovery) priorSettings.recoveryCodeSalt else "",
             biometricUnlockEnabled = priorSettings?.biometricUnlockEnabled ?: false,
             failedPinAttempts = priorSettings?.failedPinAttempts ?: 0,
             pinLockoutUntilEpochMs = priorSettings?.pinLockoutUntilEpochMs ?: 0L,

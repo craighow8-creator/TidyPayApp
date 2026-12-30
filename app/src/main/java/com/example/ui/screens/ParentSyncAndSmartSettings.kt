@@ -113,39 +113,6 @@ import com.example.ui.theme.TidyPrimaryText
 import androidx.compose.foundation.shape.CircleShape
 
 @Composable
-fun LocalHouseholdInfoCard(
-    settings: FamilySettings,
-    childCount: Int
-) {
-    TidyCard {
-        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(Icons.Rounded.Storage, contentDescription = null, tint = TidyPrimaryText)
-                Spacer(modifier = Modifier.width(8.dp))
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = settings.familyName.ifBlank { "Local Family Household" },
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold,
-                        color = TidyNavyDeep
-                    )
-                    Text(
-                        text = "On-device · $childCount ${if (childCount == 1) "child" else "children"} · Zero cloud fees",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = TidyTextSecondary
-                    )
-                }
-            }
-            Text(
-                text = "Balances, chores, daily standards, and proof photos stay privately on this device with no sign-in or subscriptions.",
-                style = MaterialTheme.typography.bodySmall,
-                color = TidyTextSecondary
-            )
-        }
-    }
-}
-
-@Composable
 fun SmartRemindersCard(
     settings: FamilySettings,
     children: List<ChildProfile> = emptyList(),
