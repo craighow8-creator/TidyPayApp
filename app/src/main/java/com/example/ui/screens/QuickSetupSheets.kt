@@ -84,6 +84,7 @@ import com.example.data.TidyPayEconomics
 import com.example.ui.components.AgeModeSelectorChips
 import com.example.ui.components.BiometricAuthHelper
 import com.example.ui.components.ChildAvatarCircle
+import com.example.ui.components.TidyFilterChip
 import com.example.ui.components.TidySwitch
 import com.example.ui.components.TidyTextField
 import com.example.ui.components.TidyTokens
