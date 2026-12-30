@@ -2496,6 +2496,25 @@ class TidyPayRepository(
         }
     }
 
+    suspend fun updateHouseholdProfile(
+        familyName: String,
+        currencySymbol: String
+    ): Result<Unit> = runCatching {
+        val now = System.currentTimeMillis()
+        val cleanName = familyName.trim().ifBlank { "My Family" }
+        val cleanCurrency = currencySymbol.trim().ifBlank { "£" }
+        database.withTransaction {
+            val current = dao.getSettings()?.toDomain() ?: FamilySettings(onboarded = true)
+            dao.upsertSettings(
+                current.copy(
+                    familyName = cleanName,
+                    currencySymbol = cleanCurrency,
+                    updatedAtEpochMs = now
+                ).toEntity()
+            )
+        }
+    }
+
     suspend fun updateHouseholdConfig(
         weeklyBudgetPence: Long,
         standardsUnlockDays: Long,

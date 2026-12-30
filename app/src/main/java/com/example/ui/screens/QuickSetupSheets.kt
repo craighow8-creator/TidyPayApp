@@ -201,6 +201,7 @@ internal fun QuickSetupSheetContent(
         )
     }
     var familyName by rememberSaveable { mutableStateOf(initialFamilyName) }
+    var selectedCurrency by rememberSaveable { mutableStateOf(initialCurrencySymbol.ifBlank { "£" }) }
     var parentPin by rememberSaveable { mutableStateOf("") }
     var biometricEnabled by rememberSaveable { mutableStateOf(false) }
 
@@ -230,7 +231,7 @@ internal fun QuickSetupSheetContent(
         onCompleteSetup(
             resolvedFamily,
             parentPin,
-            initialCurrencySymbol.ifBlank { "£" },
+            selectedCurrency,
             PayoutSchedule.WEEKLY_FRIDAY,
             2000L,
             5L,
@@ -318,6 +319,8 @@ internal fun QuickSetupSheetContent(
                 PinSetupSection(
                     familyName = familyName,
                     onFamilyNameChange = { familyName = it },
+                    currencySymbol = selectedCurrency,
+                    onCurrencyChange = { selectedCurrency = it },
                     parentPin = parentPin,
                     onParentPinChange = { raw ->
                         if (raw.length <= 6 && raw.all { it.isDigit() }) parentPin = raw
@@ -482,6 +485,8 @@ internal fun QuickSetupSheetContent(
                     PinSetupSection(
                         familyName = familyName,
                         onFamilyNameChange = { familyName = it },
+                        currencySymbol = selectedCurrency,
+                        onCurrencyChange = { selectedCurrency = it },
                         parentPin = parentPin,
                         onParentPinChange = { raw ->
                             if (raw.length <= 6 && raw.all { it.isDigit() }) parentPin = raw
@@ -668,10 +673,13 @@ internal fun QuickSetupSheetContent(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun PinSetupSection(
     familyName: String,
     onFamilyNameChange: (String) -> Unit,
+    currencySymbol: String = "£",
+    onCurrencyChange: (String) -> Unit = {},
     parentPin: String,
     onParentPinChange: (String) -> Unit,
     biometricAvailable: Boolean,
@@ -693,6 +701,28 @@ private fun PinSetupSection(
                 .fillMaxWidth()
                 .testTag("quick_setup_family_name_input")
         )
+
+        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Text(
+                text = "Currency",
+                style = MaterialTheme.typography.labelMedium,
+                fontWeight = FontWeight.SemiBold,
+                color = TidyTextSecondary
+            )
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                listOf("£" to "£ GBP", "$" to "$ USD", "€" to "€ EUR").forEach { (sym, label) ->
+                    TidyFilterChip(
+                        selected = currencySymbol == sym,
+                        onClick = { onCurrencyChange(sym) },
+                        label = label,
+                        modifier = Modifier.testTag("quick_setup_currency_$sym")
+                    )
+                }
+            }
+        }
 
         TidyTextField(
             value = parentPin,

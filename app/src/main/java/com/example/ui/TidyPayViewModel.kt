@@ -2775,6 +2775,17 @@ class TidyPayViewModel(
         }
     }
 
+    fun updateHouseholdProfile(familyName: String, currencySymbol: String) {
+        viewModelScope.launch {
+            repository.updateHouseholdProfile(familyName, currencySymbol)
+                .onSuccess {
+                    requestImmediateCloudPush("updateHouseholdProfile")
+                    _snackbarMessage.value = "Household details saved."
+                }
+                .onFailure { _snackbarMessage.value = it.localizedMessage ?: "Could not save household details." }
+        }
+    }
+
     fun updateHouseholdConfig(
         weeklyBudgetPence: Long,
         standardsUnlockDays: Long,
@@ -3597,10 +3608,11 @@ class TidyPayViewModel(
 
     fun celebrateAndResetSharedFamilyGoal(keepActive: Boolean = false) {
         viewModelScope.launch {
+            val sym = (uiState.value as? UiState.Success)?.data?.settings?.currencySymbol ?: "£"
             repository.celebrateAndResetSharedFamilyGoal(keepActive)
                 .onSuccess {
                     _snackbarMessage.value = if (keepActive) {
-                        "Goal celebrated! Pool reset to £0 for the next round."
+                        "Goal celebrated! Pool reset to ${formatCurrencyPence(0L, sym)} for the next round."
                     } else {
                         "Goal celebrated and archived! Ready for your next family goal."
                     }

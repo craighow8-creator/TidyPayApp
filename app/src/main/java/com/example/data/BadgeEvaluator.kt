@@ -21,56 +21,61 @@ data class TidyBadge(
  */
 object BadgeEvaluator {
 
-    val ALL_BADGES: List<TidyBadge> = listOf(
-        TidyBadge(
-            id = "first_pound",
-            title = "First £1 Earned",
-            description = "Earned at least £1.00 across habits and chores.",
-            tone = BadgeTone.INDIGO
-        ),
-        TidyBadge(
-            id = "five_saved",
-            title = "£5 Saver Club",
-            description = "Built £5.00 or more inside the Savings Vault.",
-            tone = BadgeTone.EMERALD
-        ),
-        TidyBadge(
-            id = "streak_3",
-            title = "3-Day Spark",
-            description = "Completed Daily Standards for 3 days in a row.",
-            tone = BadgeTone.AMBER
-        ),
-        TidyBadge(
-            id = "streak_5",
-            title = "5-Day Champion",
-            description = "Hit a 5-day Daily Standards streak.",
-            tone = BadgeTone.INDIGO
-        ),
-        TidyBadge(
-            id = "streak_14",
-            title = "Unstoppable 14d",
-            description = "Maintained Daily Standards for two full weeks.",
-            tone = BadgeTone.CORAL
-        ),
-        TidyBadge(
-            id = "quality_pro",
-            title = "Quality Star",
-            description = "Earned 3+ parent +25% Star quality bonuses.",
-            tone = BadgeTone.AMBER
-        ),
-        TidyBadge(
-            id = "generous_heart",
-            title = "Generous Heart",
-            description = "Shared or donated from the Give Jar.",
-            tone = BadgeTone.TEAL
-        ),
-        TidyBadge(
-            id = "compound_kid",
-            title = "Compound Kid",
-            description = "Earned weekly interest inside the Savings Vault.",
-            tone = BadgeTone.EMERALD
+    fun badgesForCurrency(currencySymbol: String): List<TidyBadge> {
+        val sym = currencySymbol.ifBlank { "£" }
+        return listOf(
+            TidyBadge(
+                id = "first_pound",
+                title = "First ${sym}1 Earned",
+                description = "Earned at least ${sym}1.00 across daily standards and chores.",
+                tone = BadgeTone.INDIGO
+            ),
+            TidyBadge(
+                id = "five_saved",
+                title = "${sym}5 Saver Club",
+                description = "Built ${sym}5.00 or more inside the Savings Vault.",
+                tone = BadgeTone.EMERALD
+            ),
+            TidyBadge(
+                id = "streak_3",
+                title = "3-Day Spark",
+                description = "Completed Daily Standards for 3 days in a row.",
+                tone = BadgeTone.AMBER
+            ),
+            TidyBadge(
+                id = "streak_5",
+                title = "5-Day Champion",
+                description = "Hit a 5-day Daily Standards streak.",
+                tone = BadgeTone.INDIGO
+            ),
+            TidyBadge(
+                id = "streak_14",
+                title = "Unstoppable 14d",
+                description = "Maintained Daily Standards for two full weeks.",
+                tone = BadgeTone.CORAL
+            ),
+            TidyBadge(
+                id = "quality_pro",
+                title = "Quality Star",
+                description = "Earned 3+ parent +25% Star quality bonuses.",
+                tone = BadgeTone.AMBER
+            ),
+            TidyBadge(
+                id = "generous_heart",
+                title = "Generous Heart",
+                description = "Shared or donated from the Give Jar.",
+                tone = BadgeTone.TEAL
+            ),
+            TidyBadge(
+                id = "compound_kid",
+                title = "Compound Saver",
+                description = "Earned weekly interest inside the Savings Vault.",
+                tone = BadgeTone.EMERALD
+            )
         )
-    )
+    }
+
+    val ALL_BADGES: List<TidyBadge> = badgesForCurrency("£")
 
     fun evaluateEarnedBadgeIds(
         child: ChildProfile,

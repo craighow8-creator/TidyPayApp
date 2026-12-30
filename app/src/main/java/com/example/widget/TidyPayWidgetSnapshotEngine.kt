@@ -225,10 +225,12 @@ object TidyPayWidgetStore {
 
     fun loadSnapshot(context: Context): TidyPayWidgetSnapshot {
         val p = prefs(context)
+        val currency = p.getString(KEY_CURRENCY, "£") ?: "£"
+        val zeroLabel = "${currency}0.00"
         return TidyPayWidgetSnapshot(
             hasChildren = p.getBoolean(KEY_HAS_CHILDREN, false),
             familyName = p.getString(KEY_FAMILY_NAME, "TidyPay Family") ?: "TidyPay Family",
-            currencySymbol = p.getString(KEY_CURRENCY, "£") ?: "£",
+            currencySymbol = currency,
             childId = p.getString(KEY_CHILD_ID, "") ?: "",
             childName = p.getString(KEY_CHILD_NAME, "Open TidyPay") ?: "Open TidyPay",
             childInitial = p.getString(KEY_CHILD_INITIAL, "T") ?: "T",
@@ -236,15 +238,15 @@ object TidyPayWidgetStore {
             habitsTotal = p.getInt(KEY_HABITS_TOTAL, 0),
             habitsProgressPercent = p.getInt(KEY_HABITS_PCT, 0),
             streakDays = p.getLong(KEY_STREAK_DAYS, 0L),
-            spendableBalanceLabel = p.getString(KEY_SPENDABLE, "£0.00") ?: "£0.00",
-            savingsVaultLabel = p.getString(KEY_VAULT, "£0.00") ?: "£0.00",
+            spendableBalanceLabel = p.getString(KEY_SPENDABLE, zeroLabel) ?: zeroLabel,
+            savingsVaultLabel = p.getString(KEY_VAULT, zeroLabel) ?: zeroLabel,
             nextChoreTitle = p.getString(KEY_NEXT_CHORE_TITLE, "Tap to view chores") ?: "Tap to view chores",
             nextChoreRewardLabel = p.getString(KEY_NEXT_CHORE_REWARD, "") ?: "",
             hasNextChore = p.getBoolean(KEY_HAS_NEXT_CHORE, false),
             pendingApprovalsCount = p.getInt(KEY_PENDING_COUNT, 0),
             householdHabitsDone = p.getInt(KEY_HOUSEHOLD_DONE, 0),
             householdHabitsTotal = p.getInt(KEY_HOUSEHOLD_TOTAL, 0),
-            householdWeeklyEarnedLabel = p.getString(KEY_HOUSEHOLD_WEEKLY, "£0.00") ?: "£0.00",
+            householdWeeklyEarnedLabel = p.getString(KEY_HOUSEHOLD_WEEKLY, zeroLabel) ?: zeroLabel,
             householdScreenTimeLabel = p.getString(KEY_HOUSEHOLD_SCREEN, "0m") ?: "0m",
             childrenCount = p.getInt(KEY_CHILDREN_COUNT, 0),
             updatedAtLabel = p.getString(KEY_UPDATED_AT, "") ?: ""

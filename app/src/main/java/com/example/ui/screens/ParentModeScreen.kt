@@ -298,6 +298,7 @@ fun ParentModeScreen(
     onSharePayoutSummary: () -> Unit,
     onSetDeviceOwnerChild: (String) -> Unit,
     onUpdateHouseholdConfig: (Long, Long, PayoutSchedule, Long) -> Unit,
+    onUpdateHouseholdProfile: ((String, String) -> Unit)? = null,
     onUpdatePin: (String) -> Unit,
     onUpdateMoneyRules: (Int, Int, Int, Int, Int) -> Unit = { _, _, _, _, _ -> },
     onToggleBiometricUnlock: (Boolean) -> Unit = {},
@@ -3493,7 +3494,8 @@ fun ParentModeScreen(
             initialCategory = householdSettingsInitialCategory,
             autoOpenInviteChildId = autoOpenInviteChildId,
             onConsumeAutoOpenInvite = { autoOpenInviteChildId = null },
-            onEnableCloudAndCreateInvite = onEnableCloudAndCreateInvite
+            onEnableCloudAndCreateInvite = onEnableCloudAndCreateInvite,
+            onUpdateHouseholdProfile = onUpdateHouseholdProfile
         )
     }
 

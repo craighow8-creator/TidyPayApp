@@ -433,8 +433,10 @@ fun MilestoneBadgesShelf(
     child: ChildProfile,
     effectiveStreakDays: Long,
     transactions: List<WalletTransaction>,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    currencySymbol: String = "£"
 ) {
+    val badges = remember(currencySymbol) { BadgeEvaluator.badgesForCurrency(currencySymbol) }
     val earnedIds = remember(child, effectiveStreakDays, transactions) {
         BadgeEvaluator.evaluateEarnedBadgeIds(child, effectiveStreakDays, transactions).toSet()
     }
@@ -480,7 +482,7 @@ fun MilestoneBadgesShelf(
                     color = StatusPurpleContainer
                 ) {
                     Text(
-                        text = "${earnedIds.size}/${BadgeEvaluator.ALL_BADGES.size}",
+                        text = "${earnedIds.size}/${badges.size}",
                         style = MaterialTheme.typography.labelSmall.tabular(),
                         fontWeight = FontWeight.Bold,
                         color = StatusPurpleText,
@@ -493,7 +495,7 @@ fun MilestoneBadgesShelf(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                BadgeEvaluator.ALL_BADGES.forEach { badge ->
+                badges.forEach { badge ->
                     val unlocked = badge.id in earnedIds
                     BadgeChip(badge = badge, unlocked = unlocked)
                 }
@@ -555,11 +557,12 @@ fun CompactEarnedBadgesRow(
     child: ChildProfile,
     effectiveStreakDays: Long,
     transactions: List<WalletTransaction>,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    currencySymbol: String = "£"
 ) {
-    val earned = remember(child, effectiveStreakDays, transactions) {
+    val earned = remember(child, effectiveStreakDays, transactions, currencySymbol) {
         val ids = BadgeEvaluator.evaluateEarnedBadgeIds(child, effectiveStreakDays, transactions).toSet()
-        BadgeEvaluator.ALL_BADGES.filter { it.id in ids }
+        BadgeEvaluator.badgesForCurrency(currencySymbol).filter { it.id in ids }
     }
     if (earned.isEmpty()) return
 

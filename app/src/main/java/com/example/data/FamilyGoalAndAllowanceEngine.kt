@@ -120,7 +120,7 @@ object FamilyGoalAndAllowanceEngine {
 
             if (!qualified) {
                 val reason = if (basePence <= 0L) {
-                    "Allowance amount is £0"
+                    "Allowance amount is ${formatCurrencyPence(0L, settings.currencySymbol)}"
                 } else {
                     "Completed $completedDays/$requiredDays standard days"
                 }

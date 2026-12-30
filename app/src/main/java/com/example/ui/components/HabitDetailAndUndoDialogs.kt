@@ -460,7 +460,8 @@ fun HabitDetailBottomSheet(
             }
 
             val needsProofPhoto = standard.requiresPhotoProof && proofFile == null
-            val showInlineTakePhoto = canEdit && onTakePhotoProof != null && (standard.requiresPhotoProof || proofFile != null) && !isTimeLocked
+            val takePhotoCallback = onTakePhotoProof
+            val showInlineTakePhoto = canEdit && takePhotoCallback != null && (standard.requiresPhotoProof || proofFile != null) && !isTimeLocked
             if (canEdit) {
                 when {
                     isFlagged -> {
@@ -606,7 +607,7 @@ fun HabitDetailBottomSheet(
                 OutlinedButton(
                     onClick = {
                         haptics.tick()
-                        onTakePhotoProof?.invoke()
+                        takePhotoCallback()
                     },
                     shape = RoundedCornerShape(TidyTokens.ButtonRadius),
                     border = BorderStroke(1.dp, TidyPrimaryText.copy(alpha = 0.4f)),

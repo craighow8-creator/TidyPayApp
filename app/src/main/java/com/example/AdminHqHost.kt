@@ -186,6 +186,9 @@ internal fun AdminHqHost(
             onUpdateHouseholdConfig = { cap, days, sched, ptsPerPound ->
                 viewModel.updateHouseholdConfig(cap, days, sched, ptsPerPound)
             },
+            onUpdateHouseholdProfile = { name, sym ->
+                viewModel.updateHouseholdProfile(name, sym)
+            },
             onUpdatePin = { viewModel.updateParentPin(it) },
             onUpdateMoneyRules = { spend, save, give, bps, match ->
                 viewModel.updateMoneyRulesSettings(spend, save, give, bps, match)

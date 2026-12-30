@@ -192,7 +192,8 @@ internal fun HouseholdSettingsSheet(
     initialCategory: HouseholdSettingsCategory = HouseholdSettingsCategory.ESSENTIALS,
     autoOpenInviteChildId: String? = null,
     onConsumeAutoOpenInvite: () -> Unit = {},
-    onEnableCloudAndCreateInvite: (role: String, childId: String, childName: String) -> Unit = onCreateCloudInvite
+    onEnableCloudAndCreateInvite: (role: String, childId: String, childName: String) -> Unit = onCreateCloudInvite,
+    onUpdateHouseholdProfile: ((familyName: String, currencySymbol: String) -> Unit)? = null
 ) {
     val currency = data.settings.currencySymbol
     val haptics = rememberTidyHaptics()
@@ -354,6 +355,59 @@ internal fun HouseholdSettingsSheet(
                 ) {
                 // ==================== ESSENTIALS: Child Profiles, Budget & Pay Gate, School Calendar, Reminders ====================
                 if (showEssentials) {
+                    if (onUpdateHouseholdProfile != null) {
+                        item(key = "settings_household_profile") {
+                            var familyNameDraft by remember(data.settings.familyName) {
+                                mutableStateOf(data.settings.familyName)
+                            }
+                            var currencyDraft by remember(data.settings.currencySymbol) {
+                                mutableStateOf(data.settings.currencySymbol.ifBlank { "£" })
+                            }
+                            val dirty = familyNameDraft.trim() != data.settings.familyName.trim() ||
+                                currencyDraft != data.settings.currencySymbol.ifBlank { "£" }
+                            TidyCard(modifier = Modifier.testTag("settings_household_profile_card")) {
+                                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                                    Text(
+                                        text = "Household Name & Currency",
+                                        style = MaterialTheme.typography.titleMedium,
+                                        fontWeight = FontWeight.Bold,
+                                        color = TidyNavyDeep
+                                    )
+                                    TidyTextField(
+                                        value = familyNameDraft,
+                                        onValueChange = { familyNameDraft = it },
+                                        label = "Family name",
+                                        placeholder = "My Family",
+                                        modifier = Modifier.fillMaxWidth().testTag("settings_family_name_input")
+                                    )
+                                    TidyChipRow {
+                                        listOf("£" to "£ GBP", "$" to "$ USD", "€" to "€ EUR").forEach { (sym, label) ->
+                                            TidyFilterChip(
+                                                selected = currencyDraft == sym,
+                                                onClick = { currencyDraft = sym },
+                                                label = label,
+                                                modifier = Modifier.testTag("settings_currency_$sym")
+                                            )
+                                        }
+                                    }
+                                    Button(
+                                        onClick = {
+                                            haptics.confirm()
+                                            onUpdateHouseholdProfile(familyNameDraft.trim(), currencyDraft)
+                                        },
+                                        enabled = dirty && familyNameDraft.trim().isNotEmpty(),
+                                        shape = RoundedCornerShape(12.dp),
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .heightIn(min = 48.dp)
+                                            .testTag("save_household_profile_button")
+                                    ) {
+                                        Text("Save Household", fontWeight = FontWeight.SemiBold)
+                                    }
+                                }
+                            }
+                        }
+                    }
                     item(key = "settings_children_header") {
                         TidySectionHeader(
                             title = "Child Profiles (${data.children.size})",
