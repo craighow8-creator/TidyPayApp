@@ -1,8 +1,10 @@
 package com.example.ui.components
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -51,7 +53,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -65,9 +70,11 @@ import com.example.data.ChoreJob
 import com.example.data.ChoreStatus
 import com.example.data.DailyStandard
 import com.example.data.FamilySettings
+import com.example.data.LocalProofStore
 import com.example.data.SpendCategory
 import com.example.data.StandardPeriod
 import com.example.data.formatCurrencyPence
+import java.io.File
 import com.example.ui.theme.StatusAmberContainer
 import com.example.ui.theme.StatusAmberText
 import com.example.ui.theme.StatusCoralText
@@ -107,16 +114,19 @@ fun BulkEveningSignOffSheet(
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val haptics = rememberTidyHaptics()
+    val context = LocalContext.current
+    val proofStore = remember(context) { LocalProofStore(context) }
     var selectedIds by remember(children) { mutableStateOf(children.map { it.id }.toSet()) }
     var periodMode by remember { mutableStateOf("ALL") } // "ALL" or "EVENING"
     var approvePendingChores by remember { mutableStateOf(true) }
+    var zoomingProof by remember { mutableStateOf<Pair<String, File>?>(null) }
 
     val periodFilter = if (periodMode == "EVENING") StandardPeriod.EVENING else null
 
     val totalPendingStandards = remember(selectedIds, standards, periodFilter) {
         standards.count { std ->
             std.childId in selectedIds &&
-                !std.completedToday &&
+                (!std.completedToday || !std.verifiedByParent) &&
                 (periodFilter == null || std.periodEnum == periodFilter)
         }
     }
@@ -188,11 +198,13 @@ fun BulkEveningSignOffSheet(
 
             children.forEach { child ->
                 val checked = child.id in selectedIds
-                val leftHabits = standards.count { std ->
+                val childPendingStandards = standards.filter { std ->
                     std.childId == child.id &&
-                        !std.completedToday &&
+                        (!std.completedToday || !std.verifiedByParent) &&
                         (periodFilter == null || std.periodEnum == periodFilter)
                 }
+                val awaitingReviewCount = childPendingStandards.count { it.completedToday && !it.verifiedByParent }
+                val uncompletedCount = childPendingStandards.count { !it.completedToday }
                 val awaitingChores = chores.count {
                     it.claimedByChildId == child.id && it.statusEnum == ChoreStatus.AWAITING_APPROVAL
                 }
@@ -206,30 +218,85 @@ fun BulkEveningSignOffSheet(
                     },
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    Row(
+                    Column(
                         modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        ChildAvatarCircle(
-                            initial = child.displayInitial,
-                            colorHex = child.avatarColorHex,
-                            size = 34.dp,
-                            childId = child.id
-                        )
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(child.name, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, color = TidyNavyDeep)
-                            Text(
-                                text = "$leftHabits ${com.example.TidyTerms.TERM_DAILY_STANDARD_LOWER}(s) remaining" +
-                                    if (awaitingChores > 0) " · $awaitingChores chore(s) awaiting" else "",
-                                style = MaterialTheme.typography.bodySmall.tabular(),
-                                color = TidyTextSecondary
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            ChildAvatarCircle(
+                                initial = child.displayInitial,
+                                colorHex = child.avatarColorHex,
+                                size = 34.dp,
+                                childId = child.id
+                            )
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(child.name, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, color = TidyNavyDeep)
+                                val stdSummary = when {
+                                    awaitingReviewCount > 0 && uncompletedCount > 0 ->
+                                        "$awaitingReviewCount ready for review · $uncompletedCount not done"
+                                    awaitingReviewCount > 0 ->
+                                        "$awaitingReviewCount completed · ready for sign-off"
+                                    else ->
+                                        "$uncompletedCount ${com.example.TidyTerms.TERM_DAILY_STANDARD_LOWER}(s) remaining"
+                                }
+                                Text(
+                                    text = stdSummary +
+                                        if (awaitingChores > 0) " · $awaitingChores chore(s) awaiting" else "",
+                                    style = MaterialTheme.typography.bodySmall.tabular(),
+                                    color = TidyTextSecondary
+                                )
+                            }
+                            TidyInlineStatus(
+                                label = if (checked) "Included" else "Skip",
+                                accentColor = if (checked) TidyPrimaryText else TidyTextSecondary
                             )
                         }
-                        TidyInlineStatus(
-                            label = if (checked) "Included" else "Skip",
-                            accentColor = if (checked) TidyPrimaryText else TidyTextSecondary
-                        )
+                        if (checked && childPendingStandards.isNotEmpty()) {
+                            HorizontalDivider(color = TidyOutlineSubtle.copy(alpha = 0.6f))
+                            childPendingStandards.forEach { std ->
+                                val stdProof = remember(std.id, std.updatedAtEpochMs) {
+                                    proofStore.getProofFileIfExists(LocalProofStore.standardProofKey(std.id))
+                                }
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    Text(
+                                        text = std.title,
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = TidyTextPrimary,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                        modifier = Modifier.weight(1f)
+                                    )
+                                    if (stdProof != null) {
+                                        Box(
+                                            modifier = Modifier
+                                                .size(48.dp)
+                                                .clip(RoundedCornerShape(8.dp))
+                                                .clickable { zoomingProof = "${child.name} · ${std.title}" to stdProof }
+                                                .testTag("signoff_std_proof_${std.id}")
+                                        ) {
+                                            LocalProofImage(
+                                                file = stdProof,
+                                                contentDescription = "${std.title} proof photo",
+                                                contentScale = ContentScale.Crop,
+                                                modifier = Modifier.fillMaxWidth().height(48.dp)
+                                            )
+                                        }
+                                    }
+                                    StatusPill(
+                                        label = if (std.completedToday) "Done by kid" else "Not done",
+                                        containerColor = if (std.completedToday) TidyEmeraldContainer else TidyCardWhite,
+                                        contentColor = if (std.completedToday) TidyEmeraldOnContainer else TidyTextSecondary
+                                    )
+                                }
+                            }
+                        }
                     }
                 }
             }
@@ -284,6 +351,33 @@ fun BulkEveningSignOffSheet(
                 }
             }
         }
+    }
+
+    zoomingProof?.let { (caption, file) ->
+        AlertDialog(
+            onDismissRequest = { zoomingProof = null },
+            containerColor = TidyCardWhite,
+            title = { Text(caption, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis) },
+            text = {
+                LocalProofImage(
+                    file = file,
+                    contentDescription = caption,
+                    contentScale = ContentScale.Fit,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(max = 360.dp)
+                        .clip(RoundedCornerShape(12.dp))
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = { zoomingProof = null },
+                    modifier = Modifier.heightIn(min = 48.dp)
+                ) {
+                    Text("Close", fontWeight = FontWeight.SemiBold)
+                }
+            }
+        )
     }
 }
 
@@ -561,7 +655,7 @@ fun KidChoreProposalDialog(
     var screenMins by remember { mutableLongStateOf(0L) }
 
     val pence = ((priceText.toDoubleOrNull() ?: 0.0) * 100.0).roundToLong()
-    val valid = title.trim().isNotEmpty() && pence in 0L..50_000L
+    val valid = title.trim().isNotEmpty() && pence in 0L..10_000L
 
     TidySheetDialog(
         onDismissRequest = onDismiss,
