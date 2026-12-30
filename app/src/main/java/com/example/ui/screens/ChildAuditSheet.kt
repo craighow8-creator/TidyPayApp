@@ -30,6 +30,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.Flag
 import androidx.compose.material.icons.rounded.Gavel
 import androidx.compose.material.icons.rounded.Healing
@@ -163,6 +164,7 @@ fun ChildAuditSheet(
     onAuditStandardFailure: ((DailyStandard) -> Unit)? = null,
     onAuditChoreFailure: ((ChoreJob) -> Unit)? = null,
     onViewAsChild: (() -> Unit)? = null,
+    onEditChildProfile: (() -> Unit)? = null,
     onDismiss: () -> Unit
 ) {
     BackHandler { onDismiss() }
@@ -225,6 +227,21 @@ fun ChildAuditSheet(
                                 .weight(1f)
                                 .semantics { heading() }
                         )
+                        if (onEditChildProfile != null) {
+                            IconButton(
+                                onClick = {
+                                    haptics.tick()
+                                    onEditChildProfile()
+                                },
+                                modifier = Modifier.testTag("child_audit_edit_profile_button")
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Edit,
+                                    contentDescription = "Edit ${child.name}'s profile",
+                                    tint = TidyPrimaryText
+                                )
+                            }
+                        }
                         if (onViewAsChild != null) {
                             TextButton(
                                 onClick = {

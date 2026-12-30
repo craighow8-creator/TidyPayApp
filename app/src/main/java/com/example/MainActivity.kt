@@ -843,7 +843,14 @@ private fun TidyPayApp(
                                         showDailyStandardsScreen = false
                                         selectedTabIndex = 0
                                     },
-                                    onShowMessage = { msg -> viewModel.showMessage(msg) }
+                                    onShowMessage = { msg -> viewModel.showMessage(msg) },
+                                    children = if (isKidLockedDevice) emptyList() else data.children,
+                                    onSwitchToSpecificChild = if (isKidLockedDevice) null else { targetChild ->
+                                        viewModel.selectChild(targetChild.id)
+                                        viewModel.lockParentMode()
+                                        showDailyStandardsScreen = false
+                                        selectedTabIndex = 0
+                                    }
                                 )
                             }
 

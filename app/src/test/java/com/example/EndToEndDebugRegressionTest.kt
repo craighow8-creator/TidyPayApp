@@ -16,10 +16,12 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
+import com.example.data.BadgeEvaluator
 import com.example.data.ChildProfile
 import com.example.data.DeviceRole
 import com.example.data.FamilyInsightsCalculator
 import com.example.data.FamilySettings
+import com.example.data.IrlSpendFundingSource
 import com.example.data.RewardCategory
 import com.example.data.RewardItem
 import com.example.data.SpotCheckItem
@@ -1036,5 +1038,74 @@ class EndToEndDebugRegressionTest {
             nowEpochMs = now
         )
         assertEquals(2, snapshot.childRows.single().choresApprovedThisWeek)
+    }
+
+    @Test
+    fun updateHouseholdProfile_updatesNameAndCurrency(): Unit = runBlocking {
+        db.dao().upsertSettings(FamilySettings(onboarded = true, familyName = "Old Name", currencySymbol = "£").toEntity())
+        repository.updateHouseholdProfile("  The Millers  ", "$").getOrThrow()
+        val updated = db.dao().getSettings()!!.toDomain()
+        assertEquals("The Millers", updated.familyName)
+        assertEquals("$", updated.currencySymbol)
+    }
+
+    @Test
+    fun badgeEvaluator_badgesForCurrency_replacesPoundSymbol() {
+        val usdBadges = BadgeEvaluator.badgesForCurrency("$")
+        assertTrue(usdBadges.any { it.title.contains("$1") })
+        assertTrue(usdBadges.any { it.title.contains("$5") })
+        assertFalse(usdBadges.any { it.title.contains("£") || it.description.contains("£") })
+    }
+
+    @Test
+    fun partialPaydayPayout_preservesRemainingBalanceAndWeeklyTracker(): Unit = runBlocking {
+        val settings = FamilySettings(onboarded = true, completedPaydaysCount = 0)
+        val child = ChildProfile(id = "c_part", name = "Maya", balancePence = 1200L, weeklyEarnedPence = 1200L)
+        db.dao().upsertSettings(settings.toEntity())
+        db.dao().upsertChild(child.toEntity())
+
+        repository.paydayPayoutChild(child, pointsPerPound = 100L, amountPence = 500L).getOrThrow()
+        val afterPartial = db.dao().getChildById(child.id)!!.toDomain()
+        assertEquals(700L, afterPartial.balancePence)
+        assertEquals(1200L, afterPartial.weeklyEarnedPence)
+
+        repository.paydayPayoutChild(afterPartial, pointsPerPound = 100L).getOrThrow()
+        val afterFull = db.dao().getChildById(child.id)!!.toDomain()
+        assertEquals(0L, afterFull.balancePence)
+        assertEquals(0L, afterFull.weeklyEarnedPence)
+    }
+
+    @Test
+    fun vaultBackedIrlCardSpend_deductsFromVaultAndBothSources(): Unit = runBlocking {
+        val settings = FamilySettings(onboarded = true, currencySymbol = "£")
+        val child = ChildProfile(id = "c_vault_spend", name = "Leo", balancePence = 300L, savedGoalPence = 1000L)
+        db.dao().upsertSettings(settings.toEntity())
+        db.dao().upsertChild(child.toEntity())
+
+        repository.recordIrlCardSpend(
+            childId = child.id,
+            itemTitle = "Lego Set",
+            amountPence = 400L,
+            allowAdvanceForShortfall = false,
+            weeklyRepayPence = 0L,
+            settings = settings,
+            fundingSource = IrlSpendFundingSource.VAULT_FIRST
+        ).getOrThrow()
+        val afterVault = db.dao().getChildById(child.id)!!.toDomain()
+        assertEquals(300L, afterVault.balancePence)
+        assertEquals(600L, afterVault.savedGoalPence)
+
+        repository.recordIrlCardSpend(
+            childId = child.id,
+            itemTitle = "Game",
+            amountPence = 500L,
+            allowAdvanceForShortfall = false,
+            weeklyRepayPence = 0L,
+            settings = settings,
+            fundingSource = IrlSpendFundingSource.AVAILABLE_THEN_VAULT
+        ).getOrThrow()
+        val afterBoth = db.dao().getChildById(child.id)!!.toDomain()
+        assertEquals(0L, afterBoth.balancePence)
+        assertEquals(400L, afterBoth.savedGoalPence)
     }
 }

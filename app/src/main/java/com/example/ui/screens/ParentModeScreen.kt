@@ -2339,6 +2339,20 @@ fun ParentModeScreen(
                                                     ) {
                                                         Text("Audit & Details", fontWeight = FontWeight.SemiBold)
                                                     }
+                                                    OutlinedButton(
+                                                        onClick = {
+                                                            haptics.tick()
+                                                            editingChild = child
+                                                        },
+                                                        shape = RoundedCornerShape(12.dp),
+                                                        modifier = Modifier
+                                                            .heightIn(min = 48.dp)
+                                                            .testTag("admin_edit_child_${child.id}")
+                                                    ) {
+                                                        Icon(Icons.Rounded.Edit, contentDescription = null, modifier = Modifier.size(16.dp))
+                                                        Spacer(Modifier.width(4.dp))
+                                                        Text("Edit", fontWeight = FontWeight.SemiBold)
+                                                    }
                                                     Button(
                                                         onClick = {
                                                             haptics.tick()
@@ -3102,6 +3116,10 @@ fun ParentModeScreen(
                 onViewAsChild = {
                     auditingChildId = null
                     onViewAsChild(child)
+                },
+                onEditChildProfile = {
+                    auditingChildId = null
+                    editingChild = child
                 },
                 onDismiss = { auditingChildId = null }
             )

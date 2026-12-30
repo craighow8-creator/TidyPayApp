@@ -58,6 +58,8 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
@@ -69,6 +71,7 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.example.ui.components.BiometricAuthHelper
+import com.example.ui.components.TidyFilterChip
 import com.example.ui.components.TidyTextField
 import com.example.ui.components.TidyTokens
 import com.example.ui.components.rememberTidyHaptics
@@ -99,6 +102,7 @@ import kotlinx.coroutines.delay
  * - Offers a discreet "Switch to [Child]'s View" action that routes cleanly to the child runtime
  *   while keeping Admin HQ strictly locked behind biometric/PIN verification.
  */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun ParentLockGateScreen(
     familyName: String,
@@ -112,7 +116,9 @@ fun ParentLockGateScreen(
     onSubmitRecoveryCode: (String) -> Unit,
     onClearError: () -> Unit,
     onSwitchToChildView: () -> Unit,
-    onShowMessage: (String) -> Unit = {}
+    onShowMessage: (String) -> Unit = {},
+    children: List<com.example.data.ChildProfile> = emptyList(),
+    onSwitchToSpecificChild: ((com.example.data.ChildProfile) -> Unit)? = null
 ) {
     val context = LocalContext.current
     val haptics = rememberTidyHaptics()
@@ -494,6 +500,25 @@ fun ParentLockGateScreen(
                             fontWeight = FontWeight.SemiBold,
                             color = TidyNavyDeep
                         )
+                    }
+                }
+                if (children.size >= 2 && onSwitchToSpecificChild != null) {
+                    FlowRow(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        children.forEach { targetChild ->
+                            TidyFilterChip(
+                                label = "Hand to ${targetChild.name}",
+                                selected = false,
+                                onClick = {
+                                    haptics.tick()
+                                    onSwitchToSpecificChild(targetChild)
+                                },
+                                modifier = Modifier.testTag("lock_gate_handoff_child_${targetChild.id}")
+                            )
+                        }
                     }
                 }
             }
