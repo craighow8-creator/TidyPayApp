@@ -1884,8 +1884,8 @@ fun ParentModeScreen(
                             val targetChild = data.children.firstOrNull { it.id == behaviorTargetChildId } ?: data.children.firstOrNull()
                             var behaviourExpanded by rememberSaveable {
                                 mutableStateOf(
-                                    data.pendingChores.isEmpty() &&
-                                        data.pendingRedemptions.isEmpty() &&
+                                    data.pendingApprovalChores.isEmpty() &&
+                                        data.pendingFulfillmentRedemptions.isEmpty() &&
                                         data.pendingPerkProposals.isEmpty()
                                 )
                             }
@@ -2078,8 +2078,8 @@ fun ParentModeScreen(
                             val totalDuePence = data.children.sumOf { it.balancePence.coerceAtLeast(0L) }
                             var showPaydayBreakdown by rememberSaveable {
                                 mutableStateOf(
-                                    data.pendingChores.isEmpty() &&
-                                        data.pendingRedemptions.isEmpty() &&
+                                    data.pendingApprovalChores.isEmpty() &&
+                                        data.pendingFulfillmentRedemptions.isEmpty() &&
                                         data.pendingPerkProposals.isEmpty()
                                 )
                             }
