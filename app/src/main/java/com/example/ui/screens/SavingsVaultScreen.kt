@@ -164,6 +164,7 @@ fun SavingsVaultScreen(
 ) {
     val activeChild = data.activeChild ?: return
     val currency = data.settings.currencySymbol
+    val isLinkedChildDevice = data.settings.deviceRoleEnum == com.example.data.DeviceRole.LINKED_CHILD
     val cashoutUnlocked = data.isCashoutUnlocked(activeChild)
     val pendingPence = data.pendingEarningsForChild(activeChild.id)
     val haptics = LocalHapticFeedback.current
@@ -609,7 +610,7 @@ fun SavingsVaultScreen(
                         walletHaptics.tick()
                         showCustomTransferDialog = true
                     },
-                    enabled = canEditActiveChild && (activeChild.balancePence >= 10L || (!data.isCloudChildDevice && activeChild.savedGoalPence >= 10L)),
+                    enabled = canEditActiveChild && (activeChild.balancePence >= 10L || (!isLinkedChildDevice && activeChild.savedGoalPence >= 10L)),
                     shape = RoundedCornerShape(12.dp),
                     modifier = Modifier
                         .fillMaxWidth()
@@ -953,11 +954,11 @@ fun SavingsVaultScreen(
     }
 
     if (showCustomTransferDialog) {
-        var savingMode by remember { mutableStateOf(activeChild.balancePence >= 10L || data.isCloudChildDevice) }
+        var savingMode by remember { mutableStateOf(activeChild.balancePence >= 10L || isLinkedChildDevice) }
         var amountText by remember { mutableStateOf("5.00") }
         val maxPence = if (savingMode) activeChild.balancePence else activeChild.savedGoalPence
         val enteredPence = ((amountText.toDoubleOrNull() ?: 0.0) * 100.0).roundToLong()
-        val canTransfer = enteredPence in 10L..maxPence && (savingMode || !data.isCloudChildDevice)
+        val canTransfer = enteredPence in 10L..maxPence && (savingMode || !isLinkedChildDevice)
         TidySheetDialog(
             onDismissRequest = { showCustomTransferDialog = false },
             modifier = Modifier.testTag("custom_vault_transfer_dialog"),
@@ -970,7 +971,7 @@ fun SavingsVaultScreen(
                             selected = savingMode,
                             onClick = { savingMode = true }
                         )
-                        if (!data.isCloudChildDevice) {
+                        if (!isLinkedChildDevice) {
                             TidyFilterChip(
                                 label = "Unlock to Available",
                                 selected = !savingMode,

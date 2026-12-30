@@ -103,6 +103,7 @@ import com.example.ui.theme.StatusCoralText
 import com.example.ui.theme.StatusSkyContainer
 import com.example.ui.theme.StatusSkyText
 import com.example.ui.theme.TidyCanvas
+import com.example.ui.theme.TidyCardWhite
 import com.example.ui.theme.TidyEmeraldContainer
 import com.example.ui.theme.TidyEmeraldOnContainer
 import com.example.ui.theme.TidyNavyDeep
