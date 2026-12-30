@@ -256,16 +256,12 @@ internal fun CashoutAndVoucherCard(
     var selectedBrand by remember { mutableStateOf(VOUCHER_BRANDS.first()) }
     var amountText by remember { mutableStateOf("5.00") }
     val amountPence = ((amountText.toDoubleOrNull() ?: 0.0) * 100.0).roundToLong()
-    val requiredPoints = TidyPayEconomics.penceToPoints(amountPence.coerceAtLeast(0L), pointsPerPound)
-    val hasEnoughPoints = child.pointsBalance >= requiredPoints
-    val validAmount = amountPence in 50L..child.balancePence && hasEnoughPoints
+    val validAmount = amountPence in 50L..child.balancePence
     val parsedDouble = amountText.toDoubleOrNull()
-    val cashoutPointsShort = amountPence in 50L..child.balancePence && !hasEnoughPoints
     val cashoutFieldHint = when {
         amountText.isNotBlank() && parsedDouble == null -> "Enter a valid amount"
         amountText.isNotBlank() && amountPence < 50L -> "Minimum request is ${formatCurrencyPence(50L, currencySymbol)}"
-        amountPence > child.balancePence -> "Exceeds ${com.example.TidyTerms.TERM_AVAILABLE_BALANCE_LOWER} (${formatCurrencyPence(child.balancePence, currencySymbol)})"
-        cashoutPointsShort -> "Needs $requiredPoints pts (you have ${child.pointsBalance} pts)"
+        amountText.isNotBlank() && amountPence > child.balancePence -> "Exceeds ${com.example.TidyTerms.TERM_AVAILABLE_BALANCE_LOWER} (${formatCurrencyPence(child.balancePence, currencySymbol)})"
         else -> null
     }
 
@@ -302,7 +298,7 @@ internal fun CashoutAndVoucherCard(
             )
             Spacer(modifier = Modifier.height(4.dp))
             Text(
-                text = "${com.example.TidyTerms.TERM_AVAILABLE_BALANCE}: ${formatCurrencyPence(child.balancePence, currencySymbol)} · ${child.pointsBalance} pts",
+                text = "${com.example.TidyTerms.TERM_AVAILABLE_BALANCE}: ${formatCurrencyPence(child.balancePence, currencySymbol)}",
                 style = MaterialTheme.typography.labelSmall.tabular(),
                 color = TidyTextMuted,
                 modifier = Modifier.testTag("cashout_balance_points_summary")
@@ -340,15 +336,6 @@ internal fun CashoutAndVoucherCard(
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                 modifier = Modifier.fillMaxWidth()
             )
-            if (cashoutUnlocked && cashoutPointsShort) {
-                Spacer(modifier = Modifier.height(8.dp))
-                Text(
-                    text = "Cashouts require both ${com.example.TidyTerms.TERM_AVAILABLE_BALANCE_LOWER} and points. Vault interest and match bonuses are cash-only and don't add points.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = StatusAmberText,
-                    modifier = Modifier.testTag("cashout_points_required_explanation")
-                )
-            }
             Spacer(modifier = Modifier.height(12.dp))
             Button(
                 onClick = {
@@ -368,13 +355,6 @@ internal fun CashoutAndVoucherCard(
                     Icon(Icons.Rounded.Lock, contentDescription = null, modifier = Modifier.size(16.dp))
                     Spacer(modifier = Modifier.width(6.dp))
                     Text("Locked by Standards Pay Gate")
-                } else if (cashoutPointsShort) {
-                    Text(
-                        "Requires $requiredPoints pts",
-                        style = MaterialTheme.typography.labelLarge.tabular(),
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
                 } else {
                     Text(
                         if (mode == "CASH") "Request ${formatCurrencyPence(amountPence.coerceAtLeast(0L), currencySymbol)} Cash"
@@ -629,11 +609,8 @@ internal fun RewardCatalogCard(
     onRedeemClick: () -> Unit
 ) {
     val hasMoney = childBalancePence >= reward.costPence
-    val requiredPoints = TidyPayEconomics.penceToPoints(reward.costPence, pointsPerPound)
-    val hasPoints = childPointsBalance >= requiredPoints
-    val canAfford = hasMoney && hasPoints
+    val canAfford = hasMoney
     val shortfall = (reward.costPence - childBalancePence).coerceAtLeast(0L)
-    val pointsShortfall = (requiredPoints - childPointsBalance).coerceAtLeast(0L)
     val bankedMinutes = ScreenTimeBankEngine.resolveRewardBankMinutes(reward)
     val isLargeFont = LocalDensity.current.fontScale >= 1.25f
 
@@ -688,15 +665,6 @@ internal fun RewardCatalogCard(
                     if (reward.description.isNotBlank()) {
                         Text(reward.description, style = MaterialTheme.typography.bodySmall, color = TidyTextSecondary)
                     }
-                    if (hasMoney && !hasPoints && !rewardsLockedByGrounded) {
-                        Spacer(modifier = Modifier.height(4.dp))
-                        Text(
-                            text = "Needs $requiredPoints pts (${childPointsBalance} pts available; bonus cash has no points)",
-                            style = MaterialTheme.typography.labelSmall.tabular(),
-                            color = StatusAmberText,
-                            modifier = Modifier.testTag("reward_points_short_hint_${reward.id}")
-                        )
-                    }
                 }
             }
             val redeemButton: @Composable (Modifier) -> Unit = { btnMod ->
@@ -720,8 +688,7 @@ internal fun RewardCatalogCard(
                         text = when {
                             rewardsLockedByGrounded -> "Paused"
                             canAfford -> "Redeem"
-                            !hasMoney -> "${formatCurrencyPence(shortfall, currencySymbol)} short"
-                            else -> "$pointsShortfall pts short"
+                            else -> "${formatCurrencyPence(shortfall, currencySymbol)} short"
                         },
                         style = MaterialTheme.typography.labelMedium.tabular(),
                         maxLines = 1,

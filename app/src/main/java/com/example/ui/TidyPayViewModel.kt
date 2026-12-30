@@ -1781,7 +1781,7 @@ class TidyPayViewModel(
                             previousStates = prevSnapshot
                         )
                         _snackbarMessage.value = verb
-                        if (newState == StandardTaskState.COMPLETED) {
+                        if (newState == StandardTaskState.COMPLETED && cloudSyncEngine?.isPersistedChildRole() != true) {
                             val childName = activeData?.children?.firstOrNull { it.id == standard.childId }?.name ?: "Your child"
                             TidyPayReminderManager.postApprovalAlertIfEnabled(
                                 context = appContext,
@@ -1893,16 +1893,18 @@ class TidyPayViewModel(
             repository.updateChoreStatus(chore.id, ChoreStatus.AWAITING_APPROVAL, child.id)
                 .onSuccess {
                     val currency = (uiState.value as? UiState.Success)?.data?.settings?.currencySymbol ?: "£"
-                    TidyPayReminderManager.postApprovalAlertIfEnabled(
-                        context = appContext,
-                        childId = child.id,
-                        copy = SmartReminderEngine.buildChoreApprovalAlert(
-                            childName = child.name,
-                            choreTitle = chore.title,
-                            rewardPence = chore.rewardPence,
-                            currencySymbol = currency
+                    if (cloudSyncEngine?.isPersistedChildRole() != true) {
+                        TidyPayReminderManager.postApprovalAlertIfEnabled(
+                            context = appContext,
+                            childId = child.id,
+                            copy = SmartReminderEngine.buildChoreApprovalAlert(
+                                childName = child.name,
+                                choreTitle = chore.title,
+                                rewardPence = chore.rewardPence,
+                                currencySymbol = currency
+                            )
                         )
-                    )
+                    }
                     _snackbarMessage.value = "Sent \"${chore.title}\" to Admin HQ for approval!"
                     requestImmediateCloudPush("submitChore:${chore.id}")
                 }
@@ -1956,16 +1958,18 @@ class TidyPayViewModel(
                 .onSuccess {
                     cloudSyncEngine?.trackLocalChildSpendTransactions(child.id)
                     val currency = (uiState.value as? UiState.Success)?.data?.settings?.currencySymbol ?: "£"
-                    TidyPayReminderManager.postApprovalAlertIfEnabled(
-                        context = appContext,
-                        childId = child.id,
-                        copy = SmartReminderEngine.buildRewardRequestAlert(
-                            childName = child.name,
-                            rewardTitle = reward.title,
-                            costPence = reward.costPence,
-                            currencySymbol = currency
+                    if (cloudSyncEngine?.isPersistedChildRole() != true) {
+                        TidyPayReminderManager.postApprovalAlertIfEnabled(
+                            context = appContext,
+                            childId = child.id,
+                            copy = SmartReminderEngine.buildRewardRequestAlert(
+                                childName = child.name,
+                                rewardTitle = reward.title,
+                                costPence = reward.costPence,
+                                currencySymbol = currency
+                            )
                         )
-                    )
+                    }
                     val bankedMins = ScreenTimeBankEngine.resolveRewardBankMinutes(reward)
                     _snackbarMessage.value = if (bankedMins > 0L) {
                         "Redeemed \"${reward.title}\"! +${ScreenTimeBankEngine.formatMinutesLabel(bankedMins)} added to Screen-Time Bank."
@@ -1983,16 +1987,18 @@ class TidyPayViewModel(
                 .onSuccess {
                     cloudSyncEngine?.trackLocalChildSpendTransactions(child.id)
                     val currency = (uiState.value as? UiState.Success)?.data?.settings?.currencySymbol ?: "£"
-                    TidyPayReminderManager.postApprovalAlertIfEnabled(
-                        context = appContext,
-                        childId = child.id,
-                        copy = SmartReminderEngine.buildCashoutRequestAlert(
-                            childName = child.name,
-                            label = label,
-                            amountPence = amountPence,
-                            currencySymbol = currency
+                    if (cloudSyncEngine?.isPersistedChildRole() != true) {
+                        TidyPayReminderManager.postApprovalAlertIfEnabled(
+                            context = appContext,
+                            childId = child.id,
+                            copy = SmartReminderEngine.buildCashoutRequestAlert(
+                                childName = child.name,
+                                label = label,
+                                amountPence = amountPence,
+                                currencySymbol = currency
+                            )
                         )
-                    )
+                    }
                     _snackbarMessage.value = "Sent \"$label\" request to Admin HQ!"
                 }
                 .onFailure { _snackbarMessage.value = it.localizedMessage ?: "Could not submit cashout request." }
@@ -2068,7 +2074,7 @@ class TidyPayViewModel(
             repository.submitSpotCheck(spotId, photoCount)
                 .onSuccess {
                     notifyProofUpdated()
-                    if (spot != null) {
+                    if (spot != null && cloudSyncEngine?.isPersistedChildRole() != true) {
                         TidyPayReminderManager.postApprovalAlertIfEnabled(
                             context = appContext,
                             childId = spot.childId,
@@ -2089,7 +2095,7 @@ class TidyPayViewModel(
             val issue = (uiState.value as? UiState.Success)?.data?.issues?.firstOrNull { it.id == issueId }
             repository.submitIssueAppeal(issueId, appealNote)
                 .onSuccess {
-                    if (issue != null) {
+                    if (issue != null && cloudSyncEngine?.isPersistedChildRole() != true) {
                         TidyPayReminderManager.postApprovalAlertIfEnabled(
                             context = appContext,
                             childId = issue.childId,
@@ -3910,16 +3916,18 @@ class TidyPayViewModel(
                 screenTimeMinutes = screenTimeMinutes,
                 pointsPerPound = settings.pointsPerPound
             ).onSuccess {
-                TidyPayReminderManager.postApprovalAlertIfEnabled(
-                    context = appContext,
-                    childId = child.id,
-                    copy = SmartReminderEngine.buildChoreProposalAlert(
-                        childName = child.name,
-                        choreTitle = title.trim(),
-                        suggestedPence = suggestedPence,
-                        currencySymbol = settings.currencySymbol
+                if (cloudSyncEngine?.isPersistedChildRole() != true) {
+                    TidyPayReminderManager.postApprovalAlertIfEnabled(
+                        context = appContext,
+                        childId = child.id,
+                        copy = SmartReminderEngine.buildChoreProposalAlert(
+                            childName = child.name,
+                            choreTitle = title.trim(),
+                            suggestedPence = suggestedPence,
+                            currencySymbol = settings.currencySymbol
+                        )
                     )
-                )
+                }
                 _snackbarMessage.value = "Sent \"${title.trim()}\" to Admin HQ for review!"
             }.onFailure {
                 _snackbarMessage.value = it.localizedMessage ?: "Could not send job suggestion."

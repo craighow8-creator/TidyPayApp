@@ -2572,6 +2572,7 @@ private fun IssueChildAppealBanner(
                 Spacer(modifier = Modifier.height(8.dp))
                 Button(
                     onClick = { onSubmitAppeal(appealText) },
+                    enabled = canEdit && appealText.isNotBlank(),
                     shape = RoundedCornerShape(12.dp),
                     colors = ButtonDefaults.buttonColors(containerColor = StatusCoralText),
                     modifier = Modifier.fillMaxWidth()

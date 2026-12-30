@@ -87,7 +87,7 @@ object FamilyInsightsCalculator {
         val recentChoreTxByChild = transactions
             .filter {
                 it.childId in scopedIds &&
-                    it.typeEnum == TransactionType.EARN_CHORE &&
+                    (it.typeEnum == TransactionType.EARN_CHORE || it.typeEnum == TransactionType.EARN_BONUS) &&
                     it.createdAtEpochMs >= weekCutoffMs
             }
             .groupBy { it.childId }

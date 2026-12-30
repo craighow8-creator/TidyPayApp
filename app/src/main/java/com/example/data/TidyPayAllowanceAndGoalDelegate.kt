@@ -50,9 +50,6 @@ internal suspend fun TidyPayRepository.contributeToSharedFamilyGoalImpl(
             "Not enough ${com.example.TidyTerms.TERM_AVAILABLE_BALANCE_LOWER} for this contribution."
         }
         val ptsDelta = TidyPayEconomics.penceToPoints(amountPence, freshSettings.pointsPerPound)
-        require(freshChild.pointsBalance >= ptsDelta) {
-            "Not enough points for this contribution yet."
-        }
         val allTxs = dao.getAllTransactions().map { it.toDomain() }
         val updatedChild = freshChild.copy(
             balancePence = (freshChild.balancePence - amountPence).coerceAtLeast(0L),
@@ -339,12 +336,13 @@ internal suspend fun TidyPayRepository.runScheduledAutoPaydayIfDueImpl(
             outcome = TidyPayRepository.AutoPaydayRunOutcome(executed = false, notDueYet = true)
             return@withTransaction
         }
-        if (freshSettings.weeklyAllowancePence <= 0L) {
+        val freshChildren = dao.getAllChildren().map { it.toDomain() }
+        val hasAnyAllowance = freshSettings.weeklyAllowancePence > 0L ||
+            freshChildren.any { it.customWeeklyAllowancePence > 0L }
+        if (!hasAnyAllowance) {
             outcome = TidyPayRepository.AutoPaydayRunOutcome(executed = false, disabled = true)
             return@withTransaction
         }
-
-        val freshChildren = dao.getAllChildren().map { it.toDomain() }
         if (freshChildren.isEmpty()) {
             outcome = TidyPayRepository.AutoPaydayRunOutcome(executed = false)
             return@withTransaction

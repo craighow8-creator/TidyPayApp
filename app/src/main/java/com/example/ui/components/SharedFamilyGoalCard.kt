@@ -267,9 +267,6 @@ fun SharedFamilyGoalCard(
             Spacer(modifier = Modifier.height(14.dp))
 
             // Quick Chip-In Controls
-            val pts50 = TidyPayEconomics.penceToPoints(50L, settings.pointsPerPound)
-            val pts100 = TidyPayEconomics.penceToPoints(100L, settings.pointsPerPound)
-            val ptsMinCustom = TidyPayEconomics.penceToPoints(10L, settings.pointsPerPound)
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -279,7 +276,7 @@ fun SharedFamilyGoalCard(
                         haptics.confirm()
                         onContribute(50L)
                     },
-                    enabled = canEdit && activeChild.balancePence >= 50L && activeChild.pointsBalance >= pts50,
+                    enabled = canEdit && activeChild.balancePence >= 50L,
                     shape = RoundedCornerShape(TidyTokens.ButtonRadius),
                     colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary, contentColor = MaterialTheme.colorScheme.onPrimary),
                     contentPadding = PaddingValues(horizontal = 10.dp, vertical = 12.dp),
@@ -299,7 +296,7 @@ fun SharedFamilyGoalCard(
                         haptics.confirm()
                         onContribute(100L)
                     },
-                    enabled = canEdit && activeChild.balancePence >= 100L && activeChild.pointsBalance >= pts100,
+                    enabled = canEdit && activeChild.balancePence >= 100L,
                     shape = RoundedCornerShape(TidyTokens.ButtonRadius),
                     colors = ButtonDefaults.buttonColors(containerColor = TidyEmerald, contentColor = Color.White),
                     contentPadding = PaddingValues(horizontal = 10.dp, vertical = 12.dp),
@@ -319,7 +316,7 @@ fun SharedFamilyGoalCard(
                         haptics.tick()
                         showCustomDialog = true
                     },
-                    enabled = canEdit && activeChild.balancePence >= 10L && activeChild.pointsBalance >= ptsMinCustom,
+                    enabled = canEdit && activeChild.balancePence >= 10L,
                     shape = RoundedCornerShape(TidyTokens.ButtonRadius),
                     contentPadding = PaddingValues(horizontal = 10.dp, vertical = 12.dp),
                     modifier = Modifier
@@ -329,28 +326,6 @@ fun SharedFamilyGoalCard(
                 ) {
                     Text("Custom")
                 }
-            }
-
-            val hasCashForCustom = activeChild.balancePence >= 10L
-            val hasCashFor50 = activeChild.balancePence >= 50L
-            val hasCashFor100 = activeChild.balancePence >= 100L
-            val pointsShortHint = when {
-                hasCashForCustom && activeChild.pointsBalance < ptsMinCustom ->
-                    "Needs at least $ptsMinCustom pts to chip in (${activeChild.pointsBalance} pts available). Bonus vault cash doesn't mint points."
-                hasCashFor50 && activeChild.pointsBalance < pts50 ->
-                    "+${formatCurrencyPence(50L, currency)} requires $pts50 pts (${activeChild.pointsBalance} pts available). Tap Custom for smaller chip-ins."
-                hasCashFor100 && activeChild.pointsBalance < pts100 ->
-                    "+${formatCurrencyPence(100L, currency)} requires $pts100 pts (${activeChild.pointsBalance} pts available)."
-                else -> null
-            }
-            if (pointsShortHint != null) {
-                Spacer(modifier = Modifier.height(8.dp))
-                Text(
-                    text = pointsShortHint,
-                    style = MaterialTheme.typography.bodySmall.tabular(),
-                    color = StatusAmberText,
-                    modifier = Modifier.testTag("shared_goal_points_short_hint")
-                )
             }
         }
     }

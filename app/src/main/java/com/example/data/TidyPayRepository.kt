@@ -1248,7 +1248,7 @@ class TidyPayRepository(
                     status = if (shouldReopen) ChoreStatus.AVAILABLE.name else ChoreStatus.APPROVED.name,
                     claimedByChildId = if (shouldReopen) "" else freshChore.claimedByChildId,
                     cooldownUntilEpochMs = if (shouldReopen) cooldownMs else 0L,
-                    lastApprovedBy = freshChild.name,
+                    lastApprovedBy = "Parent",
                     rejectedReason = "",
                     hasBeforePhoto = if (shouldReopen) false else freshChore.hasBeforePhoto,
                     hasAfterPhoto = if (shouldReopen) false else freshChore.hasAfterPhoto,
@@ -1393,7 +1393,6 @@ class TidyPayRepository(
             }
             require(freshChild.balancePence >= reward.costPence) { "Insufficient ${com.example.TidyTerms.TERM_AVAILABLE_BALANCE_LOWER}." }
             val ptsCost = TidyPayEconomics.penceToPoints(reward.costPence, pointsPerPound)
-            require(freshChild.pointsBalance >= ptsCost) { "Not enough points for this reward yet." }
             val creditedScreenMins = ScreenTimeBankEngine.resolveRewardBankMinutes(reward)
             val nextBank = (freshChild.screenTimeBankMinutes + creditedScreenMins)
                 .coerceAtMost(ScreenTimeBankEngine.MAX_BANK_MINUTES)
@@ -1443,7 +1442,6 @@ class TidyPayRepository(
             }
             require(freshChild.balancePence >= amountPence) { "Amount exceeds ${com.example.TidyTerms.TERM_AVAILABLE_BALANCE_LOWER}." }
             val ptsCost = TidyPayEconomics.penceToPoints(amountPence, pointsPerPound)
-            require(freshChild.pointsBalance >= ptsCost) { "Not enough points for this cashout yet." }
             dao.upsertChild(
                 freshChild.copy(
                     balancePence = (freshChild.balancePence - amountPence).coerceAtLeast(0L),
@@ -1489,16 +1487,37 @@ class TidyPayRepository(
                 return@withTransaction
             }
 
+            val allTxs = dao.getAllTransactions().map { it.toDomain() }
+
             // On cloud-linked child devices, the parent device authoritatively mints the
             // deterministic PARENT_MATCH transaction when settling the VAULT_TRANSFER.
+            // Prevent Save -> Unlock -> Save infinite matching by netting out recent withdrawals.
             if (!isCloudChildDevice && deltaToVaultPence > 0L && settings != null && settings.parentMatchPercent > 0) {
-                matchBonusPence = BucketSplitCalculator.computeParentMatchPence(
-                    depositPence = deltaToVaultPence,
-                    matchPercent = settings.parentMatchPercent
-                )
+                val windowStartMs = now - 30L * 24L * 60L * 60L * 1000L
+                var unmatchedWithdrawalDebtPence = 0L
+                allTxs
+                    .filter {
+                        it.childId == freshChild.id &&
+                            it.typeEnum == TransactionType.VAULT_TRANSFER &&
+                            it.createdAtEpochMs >= windowStartMs
+                    }
+                    .sortedBy { it.createdAtEpochMs }
+                    .forEach { tx ->
+                        if (tx.amountPence > 0L) {
+                            unmatchedWithdrawalDebtPence += tx.amountPence
+                        } else if (tx.amountPence < 0L) {
+                            unmatchedWithdrawalDebtPence = (unmatchedWithdrawalDebtPence - (-tx.amountPence)).coerceAtLeast(0L)
+                        }
+                    }
+                val matchEligibleDepositPence = (deltaToVaultPence - unmatchedWithdrawalDebtPence).coerceAtLeast(0L)
+                if (matchEligibleDepositPence > 0L) {
+                    matchBonusPence = BucketSplitCalculator.computeParentMatchPence(
+                        depositPence = matchEligibleDepositPence,
+                        matchPercent = settings.parentMatchPercent
+                    )
+                }
             }
 
-            val allTxs = dao.getAllTransactions().map { it.toDomain() }
             val candidateChild = freshChild.copy(
                 balancePence = (freshChild.balancePence - deltaToVaultPence).coerceAtLeast(0L),
                 savedGoalPence = (freshChild.savedGoalPence + deltaToVaultPence + matchBonusPence).coerceAtLeast(0L),
@@ -1609,10 +1628,12 @@ class TidyPayRepository(
                 if (freshChild != null) {
                     val refundPence = (-freshTx.amountPence).coerceAtLeast(0L)
                     val refundPoints = (-freshTx.pointsDelta).coerceAtLeast(0L)
+                    val clawbackScreenMins = freshTx.screenTimeMinutes.coerceAtLeast(0L)
                     dao.upsertChild(
                         freshChild.copy(
                             balancePence = freshChild.balancePence + refundPence,
                             pointsBalance = freshChild.pointsBalance + refundPoints,
+                            screenTimeBankMinutes = (freshChild.screenTimeBankMinutes - clawbackScreenMins).coerceAtLeast(0L),
                             updatedAtEpochMs = now
                         ).toEntity()
                     )
@@ -1682,7 +1703,7 @@ class TidyPayRepository(
         dao.upsertSpotCheck(
             existing.copy(
                 status = SpotCheckStatus.SUBMITTED.name,
-                photoCount = photoCount.coerceAtLeast(1L),
+                photoCount = photoCount.coerceAtLeast(0L),
                 updatedAtEpochMs = System.currentTimeMillis()
             ).toEntity()
         )
@@ -2137,10 +2158,16 @@ class TidyPayRepository(
             val all = dao.getAllChildren().map { it.toDomain() }
             all.forEach { child ->
                 if (child.groundedUntilEpochMs in 1L..nowMs) {
+                    val pausedByGrounded = child.allowancePaused && (
+                        child.allowancePauseReason.equals("Grounded", ignoreCase = true) ||
+                            (child.groundedReason.isNotBlank() && child.allowancePauseReason.equals(child.groundedReason, ignoreCase = true))
+                        )
                     dao.upsertChild(
                         child.copy(
                             groundedUntilEpochMs = 0L,
                             groundedReason = "",
+                            allowancePaused = if (pausedByGrounded) false else child.allowancePaused,
+                            allowancePauseReason = if (pausedByGrounded) "" else child.allowancePauseReason,
                             updatedAtEpochMs = nowMs
                         ).toEntity()
                     )

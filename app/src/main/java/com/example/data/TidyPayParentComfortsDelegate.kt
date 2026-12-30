@@ -412,6 +412,12 @@ internal suspend fun TidyPayRepository.submitKidChoreProposalImpl(
     val safePence = suggestedPence.coerceIn(0L, 10_000L)
     val safeMins = screenTimeMinutes.coerceIn(0L, ScreenTimeBankEngine.MAX_BANK_MINUTES)
     require(safePence > 0L || safeMins > 0L) { "Suggest an amount or screen-time bonus." }
+    val pendingChoreProposals = dao.getAllChores().count {
+        it.status == ChoreStatus.PROPOSED.name && it.proposedByChildId == childId
+    }
+    require(pendingChoreProposals < 5) {
+        "You already have 5 job ideas waiting for review. Wait for a parent to review one first!"
+    }
     val now = System.currentTimeMillis()
     val id = newId("chore")
     dao.upsertChore(
@@ -971,6 +977,12 @@ internal suspend fun TidyPayRepository.submitKidPerkProposalImpl(
 ): Result<PerkProposal> = runCatching {
     val cleanTitle = title.trim()
     require(cleanTitle.isNotEmpty()) { "Give your ${com.example.TidyTerms.TERM_REWARD_LOWER} idea a name." }
+    val pendingPerkProposals = dao.getAllPerkProposals().count {
+        it.childId == child.id && it.status == PerkProposalStatus.PENDING.name
+    }
+    require(pendingPerkProposals < 5) {
+        "You already have 5 ${com.example.TidyTerms.TERM_REWARD_LOWER} ideas waiting for review. Wait for a parent to review one first!"
+    }
     val now = System.currentTimeMillis()
     val proposal = PerkProposal(
         id = newId("perk"),

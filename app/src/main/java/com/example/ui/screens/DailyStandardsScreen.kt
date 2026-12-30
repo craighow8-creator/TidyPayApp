@@ -461,13 +461,20 @@ fun DailyStandardsScreen(
                             child = child
                         )
                     }
+                    val missingProofStandards = remember(standards, proofVersion) {
+                        standards.filter { std ->
+                            !std.completedToday &&
+                                std.requiresPhotoProof &&
+                                proofStore.getProofFileIfExists(LocalProofStore.standardProofKey(std.id)) == null
+                        }
+                    }
                     Spacer(modifier = Modifier.height(6.dp))
                     Button(
                         onClick = {
                             haptics.performHapticFeedback(HapticFeedbackType.LongPress)
                             onCompleteAllToday()
                         },
-                        enabled = canEdit && !(allDone && alreadyClaimedToday) && lockedClaimMessage == null,
+                        enabled = canEdit && !(allDone && alreadyClaimedToday) && lockedClaimMessage == null && missingProofStandards.isEmpty(),
                         shape = RoundedCornerShape(TidyTokens.ButtonRadius),
                         colors = ButtonDefaults.buttonColors(
                             containerColor = if (allDone && alreadyClaimedToday) TidyEmerald else MaterialTheme.colorScheme.primary,
@@ -480,7 +487,11 @@ fun DailyStandardsScreen(
                             .testTag("standards_complete_all_button")
                     ) {
                         Icon(
-                            imageVector = if (lockedClaimMessage != null && !allDone) Icons.Rounded.Lock else Icons.Rounded.Check,
+                            imageVector = when {
+                                lockedClaimMessage != null && !allDone -> Icons.Rounded.Lock
+                                missingProofStandards.isNotEmpty() -> Icons.Rounded.PhotoCamera
+                                else -> Icons.Rounded.Check
+                            },
                             contentDescription = null,
                             modifier = Modifier.size(18.dp)
                         )
@@ -489,6 +500,7 @@ fun DailyStandardsScreen(
                             text = when {
                                 allDone && alreadyClaimedToday -> "Today's Standards Claimed"
                                 lockedClaimMessage != null && !allDone -> "Available Later Today"
+                                missingProofStandards.isNotEmpty() -> "Photo Proof Required"
                                 else -> "Complete & Claim Today's Standards"
                             },
                             style = MaterialTheme.typography.titleMedium
@@ -505,6 +517,18 @@ fun DailyStandardsScreen(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .testTag("standards_complete_all_locked_hint")
+                        )
+                    } else if (missingProofStandards.isNotEmpty()) {
+                        Spacer(modifier = Modifier.height(6.dp))
+                        Text(
+                            text = "Take a live proof photo for ${missingProofStandards.first().title} first.",
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.SemiBold,
+                            color = StatusAmberText,
+                            textAlign = TextAlign.Center,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .testTag("standards_complete_all_photo_hint")
                         )
                     }
                     Spacer(modifier = Modifier.height(24.dp))

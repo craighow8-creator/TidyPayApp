@@ -459,6 +459,8 @@ fun HabitDetailBottomSheet(
                 }
             }
 
+            val needsProofPhoto = standard.requiresPhotoProof && proofFile == null
+            val showInlineTakePhoto = canEdit && onTakePhotoProof != null && (standard.requiresPhotoProof || proofFile != null) && !isTimeLocked
             if (canEdit) {
                 when {
                     isFlagged -> {
@@ -468,7 +470,7 @@ fun HabitDetailBottomSheet(
                                 onMarkDone()
                                 onDismiss()
                             },
-                            enabled = !isTimeLocked,
+                            enabled = !isTimeLocked && !needsProofPhoto,
                             shape = RoundedCornerShape(TidyTokens.ButtonRadius),
                             colors = ButtonDefaults.buttonColors(
                                 containerColor = TidyEmerald,
@@ -483,12 +485,16 @@ fun HabitDetailBottomSheet(
                                 .testTag("habit_detail_action_done")
                         ) {
                             Icon(
-                                imageVector = if (isTimeLocked) Icons.Rounded.Lock else Icons.Rounded.Check,
+                                imageVector = when {
+                                    isTimeLocked -> Icons.Rounded.Lock
+                                    needsProofPhoto -> Icons.Rounded.PhotoCamera
+                                    else -> Icons.Rounded.Check
+                                },
                                 contentDescription = null,
                                 modifier = Modifier.size(18.dp)
                             )
                             Spacer(Modifier.width(8.dp))
-                            Text("Mark Fixed & Done", fontWeight = FontWeight.Bold)
+                            Text(if (needsProofPhoto) "Photo Proof Required" else "Mark Fixed & Done", fontWeight = FontWeight.Bold)
                         }
                     }
                     standard.taskState == StandardTaskState.NOT_STARTED -> {
@@ -528,7 +534,7 @@ fun HabitDetailBottomSheet(
                                 onMarkDone()
                                 onDismiss()
                             },
-                            enabled = !isTimeLocked,
+                            enabled = !isTimeLocked && !needsProofPhoto,
                             shape = RoundedCornerShape(TidyTokens.ButtonRadius),
                             colors = ButtonDefaults.buttonColors(
                                 containerColor = TidyEmerald,
@@ -543,12 +549,16 @@ fun HabitDetailBottomSheet(
                                 .testTag("habit_detail_action_done")
                         ) {
                             Icon(
-                                imageVector = if (isTimeLocked) Icons.Rounded.Lock else Icons.Rounded.Check,
+                                imageVector = when {
+                                    isTimeLocked -> Icons.Rounded.Lock
+                                    needsProofPhoto -> Icons.Rounded.PhotoCamera
+                                    else -> Icons.Rounded.Check
+                                },
                                 contentDescription = null,
                                 modifier = Modifier.size(18.dp)
                             )
                             Spacer(Modifier.width(8.dp))
-                            Text("Mark Done", fontWeight = FontWeight.Bold)
+                            Text(if (needsProofPhoto) "Photo Proof Required" else "Mark Done", fontWeight = FontWeight.Bold)
                         }
                         OutlinedButton(
                             onClick = {
@@ -592,11 +602,11 @@ fun HabitDetailBottomSheet(
                 }
             }
 
-            if (canEdit && onTakePhotoProof != null && (standard.requiresPhotoProof || proofFile != null) && !isTimeLocked) {
+            if (showInlineTakePhoto) {
                 OutlinedButton(
                     onClick = {
                         haptics.tick()
-                        onTakePhotoProof()
+                        onTakePhotoProof?.invoke()
                     },
                     shape = RoundedCornerShape(TidyTokens.ButtonRadius),
                     border = BorderStroke(1.dp, TidyPrimaryText.copy(alpha = 0.4f)),
@@ -621,25 +631,25 @@ fun HabitDetailBottomSheet(
                         color = StatusCoralText
                     )
                 }
-            }
-
-            TextButton(
-                onClick = {
-                    onDismiss()
-                    onOpenFullChecklist()
-                },
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .heightIn(min = 48.dp)
-                    .testTag("habit_detail_open_checklist")
-            ) {
-                Icon(Icons.Rounded.PhotoCamera, contentDescription = null, tint = TidyPrimaryText, modifier = Modifier.size(18.dp))
-                Spacer(Modifier.width(8.dp))
-                Text(
-                    text = if (proofFile != null) "Manage Proof in Full Checklist" else "Add Photo Proof in Full Checklist",
-                    color = TidyPrimaryText,
-                    fontWeight = FontWeight.SemiBold
-                )
+            } else {
+                TextButton(
+                    onClick = {
+                        onDismiss()
+                        onOpenFullChecklist()
+                    },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 48.dp)
+                        .testTag("habit_detail_open_checklist")
+                ) {
+                    Icon(Icons.Rounded.PhotoCamera, contentDescription = null, tint = TidyPrimaryText, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(8.dp))
+                    Text(
+                        text = if (proofFile != null) "Manage Proof in Full Checklist" else "Add Photo Proof in Full Checklist",
+                        color = TidyPrimaryText,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                }
             }
         }
     }

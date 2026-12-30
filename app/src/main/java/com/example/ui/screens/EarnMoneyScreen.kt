@@ -445,8 +445,9 @@ fun EarnMoneyScreen(
                         onRequestClaim = { claimConfirmChore = chore },
                         onRelease = { onReleaseChore(chore) },
                         onSubmitForApproval = {
+                            val hasBefore = chore.hasBeforePhoto || beforeFile != null
                             val hasAfter = chore.hasAfterPhoto || afterFile != null
-                            if (chore.requiresPhotoProof && !hasAfter) {
+                            if (chore.requiresPhotoProof && (!hasBefore || !hasAfter)) {
                                 photoRequiredChoreId = chore.id
                             } else {
                                 photoRequiredChoreId = null
