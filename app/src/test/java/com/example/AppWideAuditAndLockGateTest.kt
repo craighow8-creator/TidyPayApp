@@ -441,4 +441,26 @@ class AppWideAuditAndLockGateTest {
         assertFalse(vm.isParentMode.value)
         assertTrue(vm.isParentLockGateVisible.value)
     }
+
+    @Test
+    fun screenRotation_configurationChange_keepsAdminHqUnlockedWhileRealBackgroundLocks() {
+        val vm = TidyPayViewModel(repo, proofStore, context)
+        TidyPayAppearancePreferences.setParentLockTimeout(context, ParentLockTimeout.EVERY_LAUNCH)
+
+        vm.unlockParentModeBiometric()
+        assertTrue(vm.isParentMode.value)
+        assertFalse(vm.isParentLockGateVisible.value)
+
+        // Screen rotation triggers ON_STOP with isChangingConfigurations = true -> must stay unlocked
+        vm.onAppMovedToBackground(nowMs = 1_000L, isChangingConfigurations = true)
+        assertFalse(vm.onAppReturnedToForeground(nowMs = 1_200L))
+        assertTrue(vm.isParentMode.value)
+        assertFalse(vm.isParentLockGateVisible.value)
+
+        // Real background / app switch triggers ON_STOP with isChangingConfigurations = false -> must lock
+        vm.onAppMovedToBackground(nowMs = 2_000L, isChangingConfigurations = false)
+        assertTrue(vm.onAppReturnedToForeground(nowMs = 2_500L))
+        assertFalse(vm.isParentMode.value)
+        assertTrue(vm.isParentLockGateVisible.value)
+    }
 }

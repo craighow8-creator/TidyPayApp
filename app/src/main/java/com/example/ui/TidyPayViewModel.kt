@@ -1694,7 +1694,11 @@ class TidyPayViewModel(
         return false
     }
 
-    fun onAppMovedToBackground(nowMs: Long = System.currentTimeMillis()) {
+    fun onAppMovedToBackground(
+        nowMs: Long = System.currentTimeMillis(),
+        isChangingConfigurations: Boolean = false
+    ) {
+        if (isChangingConfigurations) return
         if (_isParentMode.value) {
             if (lastBackgroundEpochMs == 0L) {
                 lastBackgroundEpochMs = nowMs

@@ -363,10 +363,14 @@ private fun TidyPayApp(
     val homeTourRegistry = remember { HomeTourAnchorRegistry() }
 
     val lifecycleOwner = LocalLifecycleOwner.current
-    DisposableEffect(lifecycleOwner, viewModel) {
+    val hostActivity = remember(context) { BiometricAuthHelper.findFragmentActivity(context) }
+    DisposableEffect(lifecycleOwner, viewModel, hostActivity) {
         val observer = LifecycleEventObserver { _, event ->
             when (event) {
-                Lifecycle.Event.ON_STOP -> viewModel.onAppMovedToBackground()
+                Lifecycle.Event.ON_STOP -> {
+                    val isConfigChange = hostActivity?.isChangingConfigurations == true
+                    viewModel.onAppMovedToBackground(isChangingConfigurations = isConfigChange)
+                }
                 Lifecycle.Event.ON_START -> {
                     viewModel.refreshLocalClock()
                     if (viewModel.onAppReturnedToForeground()) {

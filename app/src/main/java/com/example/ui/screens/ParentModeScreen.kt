@@ -434,8 +434,11 @@ fun ParentModeScreen(
             selectedTab = 0
         }
     }
-    var showHouseholdSettingsSheet by remember { mutableStateOf(false) }
-    var householdSettingsInitialCategory by remember { mutableStateOf(HouseholdSettingsCategory.ESSENTIALS) }
+    var showHouseholdSettingsSheet by rememberSaveable { mutableStateOf(false) }
+    var householdSettingsCategoryName by rememberSaveable { mutableStateOf(HouseholdSettingsCategory.ESSENTIALS.name) }
+    val householdSettingsInitialCategory = runCatching {
+        HouseholdSettingsCategory.valueOf(householdSettingsCategoryName)
+    }.getOrDefault(HouseholdSettingsCategory.ESSENTIALS)
     var autoOpenInviteChildId by remember { mutableStateOf<String?>(null) }
     var showDeviceLockdownSheet by remember { mutableStateOf(false) }
     var showParentFeedbackSheet by remember { mutableStateOf(false) }
@@ -457,7 +460,7 @@ fun ParentModeScreen(
     var showCreateReward by remember { mutableStateOf(false) }
     var editingChild by remember { mutableStateOf<ChildProfile?>(null) }
     var showAddChild by remember { mutableStateOf(false) }
-    var auditingChildId by remember { mutableStateOf<String?>(null) }
+    var auditingChildId by rememberSaveable { mutableStateOf<String?>(null) }
     var showLogIssueDialog by remember { mutableStateOf(false) }
     var showSpotCheckDialog by remember { mutableStateOf(false) }
     var showOverflowMenu by remember { mutableStateOf(false) }
@@ -465,7 +468,7 @@ fun ParentModeScreen(
     var sendingBackSpot by remember { mutableStateOf<SpotCheckItem?>(null) }
     var showNearbyPairingSheet by remember { mutableStateOf(false) }
     var nearbyTargetPeer by remember { mutableStateOf<PairedDevice?>(null) }
-    var insightsChildFilterId by remember { mutableStateOf<String?>(null) }
+    var insightsChildFilterId by rememberSaveable { mutableStateOf<String?>(null) }
     var templatePackSheetMode by remember { mutableStateOf<TemplatePackMode?>(null) }
     var auditingStandardTarget by remember { mutableStateOf<DailyStandard?>(null) }
     var auditingChoreTarget by remember { mutableStateOf<ChoreJob?>(null) }
@@ -1157,7 +1160,7 @@ fun ParentModeScreen(
                                             val stackPairActions = maxWidth < 360.dp || isLargeFont
                                             val onPairClick = {
                                                 haptics.confirm()
-                                                householdSettingsInitialCategory = HouseholdSettingsCategory.DEVICES
+                                                householdSettingsCategoryName = HouseholdSettingsCategory.DEVICES.name
                                                 autoOpenInviteChildId = pairTargetChild.id
                                                 showHouseholdSettingsSheet = true
                                             }
@@ -3091,7 +3094,7 @@ fun ParentModeScreen(
             onDismiss = { showOverflowMenu = false },
             onOpenDeviceLockdown = { showDeviceLockdownSheet = true },
             onOpenHouseholdSettings = {
-                householdSettingsInitialCategory = HouseholdSettingsCategory.ESSENTIALS
+                householdSettingsCategoryName = HouseholdSettingsCategory.ESSENTIALS.name
                 autoOpenInviteChildId = null
                 showHouseholdSettingsSheet = true
             },
