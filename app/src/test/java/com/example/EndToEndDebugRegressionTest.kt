@@ -18,9 +18,12 @@ import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import com.example.data.ChildProfile
 import com.example.data.DeviceRole
+import com.example.data.FamilyInsightsCalculator
 import com.example.data.FamilySettings
 import com.example.data.RewardCategory
 import com.example.data.RewardItem
+import com.example.data.SpotCheckItem
+import com.example.data.SpotCheckStatus
 import com.example.data.TidyPayDatabase
 import com.example.data.TidyPayRepository
 import com.example.data.TransactionStatus
@@ -121,33 +124,33 @@ class EndToEndDebugRegressionTest {
         db.dao().upsertReward(paidReward.toEntity())
         db.dao().upsertReward(freeReward.toEntity())
 
-        // 1. Paid reward declined due to low pointsBalance
+        // 1. Paid reward succeeds using Available Balance even when pointsBalance is low
         val paidRes = repository.redeemReward(child, paidReward, 100L)
-        assertTrue(paidRes.isFailure)
-        assertTrue(paidRes.exceptionOrNull()?.message.orEmpty().contains("points", ignoreCase = true))
+        assertTrue("Reward should succeed when balancePence is sufficient", paidRes.isSuccess)
+        assertEquals(800L, db.dao().getChildById(child.id)!!.balancePence)
 
-        // 2. Cashout declined due to low pointsBalance
+        // 2. Cashout succeeds using Available Balance even when pointsBalance is 0
         val cashoutRes = repository.requestCashoutOrVoucher(child, "Pocket Cash", 200L, 100L)
-        assertTrue(cashoutRes.isFailure)
-        assertTrue(cashoutRes.exceptionOrNull()?.message.orEmpty().contains("points", ignoreCase = true))
+        assertTrue("Cashout should succeed when balancePence is sufficient", cashoutRes.isSuccess)
+        assertEquals(600L, db.dao().getChildById(child.id)!!.balancePence)
 
-        // 3. Shared Family Goal declined due to low pointsBalance
+        // 3. Shared Family Goal succeeds using Available Balance even when pointsBalance is 0
         val goalRes = repository.contributeToSharedFamilyGoal(child, 100L, settings)
-        assertTrue(goalRes.isFailure)
-        assertTrue(goalRes.exceptionOrNull()?.message.orEmpty().contains("points", ignoreCase = true))
+        assertTrue("Shared goal contribution should succeed when balancePence is sufficient", goalRes.isSuccess)
+        assertEquals(500L, db.dao().getChildById(child.id)!!.balancePence)
 
-        // Balance and ledger must still be untouched after declined attempts
-        assertEquals(1_000L, db.dao().getChildById(child.id)!!.balancePence)
-        assertEquals(0, db.dao().getEntireLedger().size)
+        // 4. Excessive spend exceeding Available Balance is still rejected
+        val overRes = repository.requestCashoutOrVoucher(child, "Too Much", 900L, 100L)
+        assertTrue(overRes.isFailure)
 
-        // 4. £0 reward succeeds even with pointsBalance = 40L (or 0L) and credits structured screenTimeMinutes
-        val childZeroPts = child.copy(pointsBalance = 0L)
+        // 5. £0 reward succeeds even with pointsBalance = 0L and credits structured screenTimeMinutes
+        val childZeroPts = db.dao().getChildById(child.id)!!.toDomain().copy(pointsBalance = 0L)
         db.dao().upsertChild(childZeroPts.toEntity())
         val freeRes = repository.redeemReward(childZeroPts, freeReward, 100L)
         assertTrue("£0 reward should succeed even with 0 points", freeRes.isSuccess)
         val afterFree = db.dao().getChildById(child.id)!!.toDomain()
         assertEquals(30L, afterFree.screenTimeBankMinutes)
-        val freeTx = db.dao().getEntireLedger().single().toDomain()
+        val freeTx = db.dao().getEntireLedger().first { it.rewardId == freeReward.id }.toDomain()
         assertEquals(30L, freeTx.screenTimeMinutes)
     }
 
@@ -220,15 +223,13 @@ class EndToEndDebugRegressionTest {
         }
         composeTestRule.waitForIdle()
 
-        composeTestRule.onNodeWithTag("redeem_reward_rew_paid").performScrollTo().assertIsNotEnabled()
-        composeTestRule.onNodeWithText("175 pts short").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("redeem_reward_rew_paid").performScrollTo().assertIsEnabled()
         composeTestRule.onNodeWithTag("redeem_reward_rew_free").performScrollTo().assertIsEnabled()
 
-        composeTestRule.onNodeWithTag("submit_cashout_request_button").performScrollTo().assertIsNotEnabled()
-        composeTestRule.onNodeWithText("Needs 500 pts (you have 25 pts)").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("submit_cashout_request_button").performScrollTo().assertIsEnabled()
 
-        composeTestRule.onNodeWithTag("shared_goal_contribute_50").performScrollTo().assertIsNotEnabled()
-        composeTestRule.onNodeWithTag("shared_goal_contribute_100").performScrollTo().assertIsNotEnabled()
+        composeTestRule.onNodeWithTag("shared_goal_contribute_50").performScrollTo().assertIsEnabled()
+        composeTestRule.onNodeWithTag("shared_goal_contribute_100").performScrollTo().assertIsEnabled()
         composeTestRule.onNodeWithTag("shared_goal_contribute_custom").performScrollTo().assertIsEnabled()
     }
 
@@ -891,17 +892,149 @@ class EndToEndDebugRegressionTest {
         }
         composeTestRule.waitForIdle()
 
-        composeTestRule.onNodeWithTag("reward_points_short_hint_rew_200").performScrollTo().assertIsDisplayed()
-        composeTestRule.onNodeWithTag("redeem_reward_rew_200").assertIsNotEnabled()
+        composeTestRule.onNodeWithTag("redeem_reward_rew_200").performScrollTo().assertIsEnabled()
 
         composeTestRule.onNodeWithTag("cashout_balance_points_summary").performScrollTo().assertIsDisplayed()
-        composeTestRule.onNodeWithTag("cashout_points_required_explanation").performScrollTo().assertIsDisplayed()
-        composeTestRule.onNodeWithTag("submit_cashout_request_button").performScrollTo().assertIsNotEnabled()
-        composeTestRule.onNodeWithText("Requires 500 pts").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("submit_cashout_request_button").performScrollTo().assertIsEnabled()
 
-        composeTestRule.onNodeWithTag("shared_goal_contribute_50").performScrollTo().assertIsNotEnabled()
-        composeTestRule.onNodeWithTag("shared_goal_contribute_100").assertIsNotEnabled()
-        composeTestRule.onNodeWithTag("shared_goal_contribute_custom").assertIsNotEnabled()
-        composeTestRule.onNodeWithTag("shared_goal_points_short_hint").performScrollTo().assertIsDisplayed()
+        composeTestRule.onNodeWithTag("shared_goal_contribute_50").performScrollTo().assertIsEnabled()
+        composeTestRule.onNodeWithTag("shared_goal_contribute_100").performScrollTo().assertIsEnabled()
+        composeTestRule.onNodeWithTag("shared_goal_contribute_custom").performScrollTo().assertIsEnabled()
+    }
+
+    @Test
+    fun parentMatch_saveUnlockSaveLoop_awardsZeroMatchOnRedeposit(): Unit = runBlocking {
+        val settings = FamilySettings(onboarded = true, parentMatchPercent = 50)
+        val child = ChildProfile(id = "c_loop", name = "Maya", balancePence = 500L, savedGoalPence = 0L)
+        db.dao().upsertSettings(settings.toEntity())
+        db.dao().upsertChild(child.toEntity())
+
+        val firstDeposit = repository.transferSavingsVault(child, 200L, settings, false).getOrThrow()
+        assertEquals(100L, firstDeposit)
+
+        val afterFirst = db.dao().getChildById(child.id)!!.toDomain()
+        repository.transferSavingsVault(afterFirst, -200L, settings, false).getOrThrow()
+
+        val afterWithdraw = db.dao().getChildById(child.id)!!.toDomain()
+        val secondDeposit = repository.transferSavingsVault(afterWithdraw, 200L, settings, false).getOrThrow()
+        assertEquals("Re-depositing unlocked cash must not mint duplicate Parent Match", 0L, secondDeposit)
+    }
+
+    @Test
+    fun refundScreenTimeReward_clawsBackBankedMinutes(): Unit = runBlocking {
+        val child = ChildProfile(id = "c_st", name = "Maya", balancePence = 500L, screenTimeBankMinutes = 0L)
+        val reward = RewardItem(
+            id = "rew_st",
+            title = "30m Gaming",
+            category = RewardCategory.SCREEN_TIME.name,
+            costPence = 200L,
+            screenTimeMinutes = 30L,
+            active = true
+        )
+        db.dao().upsertChild(child.toEntity())
+        db.dao().upsertReward(reward.toEntity())
+
+        repository.redeemReward(child, reward, 100L).getOrThrow()
+        val afterRedeem = db.dao().getChildById(child.id)!!.toDomain()
+        assertEquals(30L, afterRedeem.screenTimeBankMinutes)
+
+        val tx = db.dao().getEntireLedger().single().toDomain()
+        repository.updateRedemptionStatus(tx, afterRedeem, fulfill = false).getOrThrow()
+        val afterRefund = db.dao().getChildById(child.id)!!.toDomain()
+        assertEquals(500L, afterRefund.balancePence)
+        assertEquals(0L, afterRefund.screenTimeBankMinutes)
+    }
+
+    @Test
+    fun submitSpotCheck_zeroPhotos_persistsZeroCount(): Unit = runBlocking {
+        db.dao().upsertSpotCheck(
+            SpotCheckItem(id = "spot_0", childId = "c_1", childName = "Maya", status = SpotCheckStatus.REQUESTED.name).toEntity()
+        )
+        repository.submitSpotCheck("spot_0", 0L).getOrThrow()
+        val updated = db.dao().getSpotCheckById("spot_0")!!.toDomain()
+        assertEquals(0L, updated.photoCount)
+    }
+
+    @Test
+    fun kidProposals_cappedAtFivePendingPerChild(): Unit = runBlocking {
+        val child = ChildProfile(id = "c_spam", name = "Maya")
+        db.dao().upsertChild(child.toEntity())
+        repeat(5) { idx ->
+            assertTrue(repository.submitKidChoreProposal(child.id, "Job $idx", 100L, "", 0L, 100L).isSuccess)
+            assertTrue(repository.submitKidPerkProposal(child, "Reward $idx", RewardCategory.TREAT, 100L, "").isSuccess)
+        }
+        assertTrue(repository.submitKidChoreProposal(child.id, "Job 6", 100L, "", 0L, 100L).isFailure)
+        assertTrue(repository.submitKidPerkProposal(child, "Reward 6", RewardCategory.TREAT, 100L, "").isFailure)
+    }
+
+    @Test
+    fun autoPayday_honorsCustomChildAllowance_whenDefaultIsZero(): Unit = runBlocking {
+        val settings = FamilySettings(
+            onboarded = true,
+            allowanceEnabled = true,
+            weeklyAllowancePence = 0L,
+            allowanceRequiresStandards = false,
+            autoPaydayEnabled = true
+        )
+        val child = ChildProfile(id = "c_custom", name = "Maya", customWeeklyAllowancePence = 300L)
+        db.dao().upsertSettings(settings.toEntity())
+        db.dao().upsertChild(child.toEntity())
+
+        val outcome = repository.runScheduledAutoPaydayIfDue(forceRun = true).getOrThrow()
+        assertTrue(outcome.executed)
+        assertEquals(300L, db.dao().getChildById(child.id)!!.balancePence)
+    }
+
+    @Test
+    fun clearExpiredGroundedStates_clearsAllowancePauseSetByGrounded(): Unit = runBlocking {
+        val now = 1_750_000_000_000L
+        val child = ChildProfile(
+            id = "c_gnd",
+            name = "Maya",
+            groundedUntilEpochMs = now - 10_000L,
+            groundedReason = "Missed curfew",
+            allowancePaused = true,
+            allowancePauseReason = "Missed curfew"
+        )
+        db.dao().upsertChild(child.toEntity())
+
+        repository.clearExpiredGroundedStates(nowMs = now).getOrThrow()
+        val updated = db.dao().getChildById(child.id)!!.toDomain()
+        assertEquals(0L, updated.groundedUntilEpochMs)
+        assertFalse(updated.allowancePaused)
+        assertEquals("", updated.allowancePauseReason)
+    }
+
+    @Test
+    fun familyInsights_countsEarnBonusChoresInWeeklyTotal() {
+        val now = 1_750_000_000_000L
+        val child = ChildProfile(id = "c_ins", name = "Maya")
+        val txs = listOf(
+            WalletTransaction(
+                id = "t1",
+                childId = child.id,
+                type = TransactionType.EARN_CHORE.name,
+                amountPence = 200L,
+                createdAtEpochMs = now - 1_000L
+            ),
+            WalletTransaction(
+                id = "t2",
+                childId = child.id,
+                type = TransactionType.EARN_BONUS.name,
+                amountPence = 250L,
+                createdAtEpochMs = now - 500L
+            )
+        )
+        val snapshot = FamilyInsightsCalculator.compute(
+            settings = FamilySettings(onboarded = true),
+            children = listOf(child),
+            standards = emptyList(),
+            chores = emptyList(),
+            transactions = txs,
+            todayDayCode = "W",
+            todayIsoDate = "2026-12-30",
+            nowEpochMs = now
+        )
+        assertEquals(2, snapshot.childRows.single().choresApprovedThisWeek)
     }
 }

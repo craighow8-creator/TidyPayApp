@@ -125,6 +125,42 @@ class FamilyComfortsUiTest {
     }
 
     @Test
+    fun `bulk evening sign off sheet enables review for completed unverified standards`() {
+        val children = sampleChildren()
+        val standards = listOf(
+            DailyStandard(
+                id = "s_done",
+                childId = "c1",
+                title = "Make Bed",
+                period = StandardPeriod.MORNING.name,
+                completedToday = true,
+                verifiedByParent = false
+            )
+        )
+        var confirmed = false
+        composeTestRule.setContent {
+            TidyPayTheme {
+                BulkEveningSignOffSheet(
+                    children = children,
+                    standards = standards,
+                    chores = emptyList(),
+                    onConfirm = { ids, _, _ ->
+                        confirmed = ids.contains("c1")
+                    },
+                    onDismiss = {}
+                )
+            }
+        }
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("confirm_bulk_signoff_button")
+            .performScrollTo()
+            .assertIsEnabled()
+            .performClick()
+        composeTestRule.waitForIdle()
+        assertTrue(confirmed)
+    }
+
+    @Test
     fun `wallet screen displays iou and paused pills and filters ledger search`() {
         val context = ApplicationProvider.getApplicationContext<Context>()
         val children = sampleChildren()
